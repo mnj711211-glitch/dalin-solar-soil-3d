@@ -158,7 +158,10 @@
     },
     {
       "id": "CTRL",
-      "zoneLabel": "對照組 (無遮蔭)",
+      "zoneLabel": "對照組 (無遮蔭 · tb2952)",
+      "hostId": "tb2952",
+      "gatewaySsid": "tb3213",
+      "dashboardUrl": "https://agri.webduino.cc/VNyvRyXW/",
       "crop": "樹薯對照組",
       "cropCode": "control",
       "groupName": "樹薯對照組土壤",
@@ -170,18 +173,22 @@
         {
           "name": "樹薯對照組土壤1",
           "ssid": "tb3035",
-          "temp": 36.6,
-          "moisture": 3.6,
+          "deviceId": "WxYjmGNA",
+          "status": "線上",
+          "temp": 49.0,
+          "moisture": 3.4,
           "ec": 0.01,
-          "updatedAt": "2026-12-07 09:47:28"
+          "updatedAt": "2026-12-07 13:22:28"
         },
         {
           "name": "樹薯對照組土壤2",
           "ssid": "tb2666",
-          "temp": 31.1,
-          "moisture": 16.8,
+          "deviceId": "VxBmw58G",
+          "status": "線上",
+          "temp": 38.0,
+          "moisture": 15.2,
           "ec": 0.05,
-          "updatedAt": "2026-12-07 09:44:08"
+          "updatedAt": "2026-12-07 13:24:08"
         }
       ]
     }
@@ -231,17 +238,23 @@
     },
     {
       "id": "CTRL_ENV",
-      "zoneLabel": "對照組光度站",
+      "zoneLabel": "對照組光度站（樂農小主機 Pro · tb2952）",
+      "hostId": "tb2952",
+      "gatewaySsid": "tb3213",
+      "reportIntervalSec": 300,
+      "dashboardUrl": "https://agri.webduino.cc/VNyvRyXW/",
       "col": 21.6,
       "rowFrac": 0.15,
       "sensors": [
         {
-          "name": "樹薯對照組光度",
+          "name": "樹薯對照組光度 (tb3228)",
           "ssid": "tb3228",
-          "temp": 30.2,
-          "humidity": 62.3,
-          "lux": 67710,
-          "updatedAt": "2026-12-07 09:45:48"
+          "deviceId": "J87y5KN4",
+          "status": "線上",
+          "temp": 33.6,
+          "humidity": 52.1,
+          "lux": 41103,
+          "updatedAt": "2026-12-07 13:25:48"
         }
       ]
     }

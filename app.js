@@ -790,18 +790,14 @@ function buildSensorObjects() {
 
     const div = document.createElement('div');
     div.className = 'label-3d env-label';
-    if (envSt.id === 'B1_ENV') {
-      div.style.pointerEvents = 'auto';
-      div.title = '點選檢視 B1 樂農小主機 Pro（tb2951）三支氣象感測明細';
-      div.addEventListener('click', (e) => {
-        e.stopPropagation();
-        selectEnvStation(envSt.id, true);
-      });
-    } else {
-      div.style.pointerEvents = 'none';
-    }
+    div.style.pointerEvents = 'auto';
+    div.title = `點選檢視 ${envSt.zoneLabel} 明細`;
+    div.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectEnvStation(envSt.id, true);
+    });
     div.innerHTML = `
-      <div class="l-title">🌤 ${envSt.id === 'B1_ENV' ? 'B1 氣象站 (tb2951)' : '對照組光度'}</div>
+      <div class="l-title">🌤 ${envSt.id === 'B1_ENV' ? 'B1 氣象站 (tb2951)' : '對照組光度 (tb2952)'}</div>
       <div class="l-val">${avgTemp}°C / ${avgHum}%</div>
       <div class="l-sub">${Math.round(avgLux / 1000)}k lux</div>
     `;
@@ -1148,6 +1144,10 @@ function renderDetailPanel() {
     </div>
   `).join('');
 
+  const linkBtn = station.dashboardUrl
+    ? `<a class="btn btn-ghost" style="display:block;text-align:center;text-decoration:none;width:100%;margin-top:6px;" href="${station.dashboardUrl}" target="_blank" rel="noopener noreferrer">🔗 開啟對照組小主機 Pro（${station.hostId || 'tb2952'}）</a>`
+    : '';
+
   document.getElementById('detail-content').innerHTML = `
     <div class="advice-box ${m.status}">${advice}</div>
     <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">
@@ -1155,6 +1155,7 @@ function renderDetailPanel() {
     </div>
     ${sensorsHtml}
     <button class="btn btn-water" id="btn-sim-water">💧 模擬對 ${station.id} 區進行一次補水（+12%）</button>
+    ${linkBtn}
     <button class="btn btn-ghost" id="btn-reset-one" style="width:100%;margin-top:6px;">↺ 還原全部實測數值</button>
   `;
 
@@ -1266,9 +1267,10 @@ function selectEnvStation(envId, shouldFly = false) {
     ? `<a class="btn btn-water" style="display:block;text-align:center;text-decoration:none;" href="${envSt.dashboardUrl}" target="_blank" rel="noopener noreferrer">🔗 開啟樂農小主機 Pro 即時儀表板</a>`
     : '';
 
+  const stationTitle = envSt.id === 'B1_ENV' ? 'B1 氣象站總覽' : '對照組光度站總覽';
   document.getElementById('detail-content').innerHTML = `
     <div class="advice-box healthy">
-      🌤 <b>B1 氣象站總覽（${envSt.sensors.length} / ${envSt.sensors.length} 線上）</b><br/>
+      🌤 <b>${stationTitle}（${envSt.sensors.length} / ${envSt.sensors.length} 線上）</b><br/>
       平均氣溫 <b>${avgTemp}°C</b> ｜ 平均濕度 <b>${avgHum}%</b> ｜ 平均光照 <b>${avgLux.toLocaleString()} Lux</b>
     </div>
     <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px;">
