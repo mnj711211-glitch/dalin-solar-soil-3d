@@ -28,7 +28,7 @@
         <div class="brand-icon">☀️</div>
         <div>
           <h1>大林薯光案場 3D 補水監控系統</h1>
-          <div class="subtitle">20 排單軸追日 × 樂農監測 ｜ 實測：<span id="captured-time">--</span></div>
+          <div class="subtitle">20 排追日 ｜ 實測：<span id="captured-time">--</span></div>
         </div>
       </div>
 
@@ -58,7 +58,7 @@
         <button class="btn btn-ghost" id="btn-top-view" title="一鍵回到正上方平面俯視圖">⬆️ 上視圖</button>
         <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
         <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
-        <button class="btn btn-primary" id="btn-import" title="貼上或匯入最新數據">📥 更新數據</button>
+        <button class="btn btn-primary" id="btn-sync-live" title="即時連線樂農主系統與兩台小主機 Pro 同步最新數據">🔄 同步最新數據</button>
       </div>
     </header>
 
@@ -172,6 +172,8 @@
           <input type="checkbox" id="toggle-auto-sun" />
           <span>自動演示一日真實追日軌跡</span>
         </label>
+
+        <button class="btn btn-ghost" id="btn-import" style="width:100%;margin-top:10px;" title="手動貼上或匯入 JSON 數據">📋 手動匯入 / 檢視 JSON</button>
       </section>
     </aside>
 
@@ -185,6 +187,7 @@
     </aside>
 
     <!-- 底部圖例 -->
+    <div id="toast" class="toast hidden"></div>
     <footer class="legend-bar">
       <div class="legend-title" id="legend-title">土壤含水率補水圖例（IDW 空間熱區插值）</div>
       <div class="legend-scale">

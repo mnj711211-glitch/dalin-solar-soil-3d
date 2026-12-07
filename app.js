@@ -65,6 +65,8 @@ let state = {
   stations: [],
   environmentStations: [],
   selectedStationId: 'B2',
+  selectedEnvId: null,
+  liveSyncAvailable: false,
   metricMode: 'minMoisture', // minMoisture | avgMoisture | temp | ec
   criticalThreshold: 12,
   warningThreshold: 18,
@@ -805,7 +807,35 @@ function buildSensorObjects() {
     label.position.set(0, envSt.id === 'B1_ENV' ? 18.0 : 8.2, 0);
     group.add(label);
     scene.add(group);
-    envVisuals.push({ group, label, isControlOnly: true });
+    envVisuals.push({ id: envSt.id, group, label, div, isControlOnly: true });
+  });
+}
+
+function updateEnvHeaderAndLabels() {
+  // 更新頂部實測時間與 B1 氣象摘要
+  if (rawSnapshot?.capturedAt) {
+    document.getElementById('captured-time').textContent = rawSnapshot.capturedAt;
+  }
+  const b1 = state.environmentStations.find(e => e.id === 'B1_ENV');
+  if (b1) {
+    const t = (b1.sensors.reduce((a, s) => a + s.temp, 0) / b1.sensors.length).toFixed(1);
+    const h = (b1.sensors.reduce((a, s) => a + s.humidity, 0) / b1.sensors.length).toFixed(0);
+    const l = Math.round(b1.sensors.reduce((a, s) => a + s.lux, 0) / b1.sensors.length / 1000);
+    document.getElementById('env-summary').textContent = `${t}°C / ${h}% / ${l}k lux`;
+  }
+  // 同步更新 B1 與對照組 3D 浮動標籤數值
+  envVisuals.forEach(item => {
+    if (!item.id || !item.div) return;
+    const envSt = state.environmentStations.find(e => e.id === item.id);
+    if (!envSt) return;
+    const avgTemp = (envSt.sensors.reduce((a, s) => a + s.temp, 0) / envSt.sensors.length).toFixed(1);
+    const avgHum = (envSt.sensors.reduce((a, s) => a + s.humidity, 0) / envSt.sensors.length).toFixed(1);
+    const avgLux = Math.round(envSt.sensors.reduce((a, s) => a + s.lux, 0) / envSt.sensors.length);
+    item.div.innerHTML = `
+      <div class="l-title">🌤 ${envSt.id === 'B1_ENV' ? 'B1 氣象站 (tb2951)' : '對照組光度 (tb2952)'}</div>
+      <div class="l-val">${avgTemp}°C / ${avgHum}%</div>
+      <div class="l-sub">${Math.round(avgLux / 1000)}k lux</div>
+    `;
   });
 }
 
@@ -867,9 +897,14 @@ function updateAllVisuals() {
   document.getElementById('count-warning').textContent = `${cWarn} 區`;
   document.getElementById('count-healthy').textContent = `${cHealthy} 區`;
 
+  updateEnvHeaderAndLabels();
   redrawHeatmap();
   renderStationList();
-  renderDetailPanel();
+  if (state.selectedEnvId) {
+    selectEnvStation(state.selectedEnvId, false);
+  } else {
+    renderDetailPanel();
+  }
   updateLegendUI();
 }
 
@@ -1212,6 +1247,7 @@ function flyCameraTo(pos, target) {
 }
 
 function selectStation(stationId, shouldFly = false) {
+  state.selectedEnvId = null;
   state.selectedStationId = stationId;
   renderStationList();
   renderDetailPanel();
@@ -1228,6 +1264,7 @@ function selectStation(stationId, shouldFly = false) {
 function selectEnvStation(envId, shouldFly = false) {
   const envSt = state.environmentStations.find(e => e.id === envId);
   if (!envSt) return;
+  state.selectedEnvId = envId;
   state.selectedStationId = null;
   renderStationList();
 
@@ -1300,6 +1337,60 @@ function setCameraPreset(preset) {
       .filter(s => s.isCoreFive)
       .sort((a, b) => getStationMetrics(a).minMoisture - getStationMetrics(b).minMoisture)[0];
     if (driest) selectStation(driest.id, true);
+  }
+}
+
+let toastTimer = null;
+function showToast(message, isError = false) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('error', isError);
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+}
+
+async function triggerLiveSync() {
+  const btn = document.getElementById('btn-sync-live');
+  if (!btn || btn.disabled) return;
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ 同步中...';
+
+  try {
+    let freshSnapshot = null;
+    let modeLabel = '';
+
+    if (state.liveSyncAvailable) {
+      // 本機 server.js 模式：直接即時登入 3 套 Webduino 系統抓最新資料
+      const res = await fetch('/api/sync', { method: 'POST' });
+      const payload = await res.json();
+      if (!res.ok || !payload.ok || !payload.data) {
+        throw new Error(payload.error || `HTTP ${res.status}`);
+      }
+      freshSnapshot = payload.data;
+      const r = payload.report || {};
+      const okCount = [r.agrikit?.ok, r.b1Pro?.ok, r.ctrlPro?.ok].filter(Boolean).length;
+      modeLabel = `已即時同步 ${okCount}/3 套系統（最新偵測：${freshSnapshot.capturedAt}）`;
+    } else {
+      // GitHub Pages 靜態模式：無快取重新抓最新由 GitHub Actions 更新的 sensors.json
+      const res = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`載入數據失敗 (HTTP ${res.status})`);
+      freshSnapshot = await res.json();
+      modeLabel = `已重新載入最新雲端數據（偵測時間：${freshSnapshot.capturedAt}）`;
+    }
+
+    rawSnapshot = freshSnapshot;
+    state.stations = structuredClone(rawSnapshot.stations);
+    state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    updateAllVisuals();
+    showToast(`✅ ${modeLabel}`);
+  } catch (err) {
+    showToast(`❌ 同步失敗：${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
   }
 }
 
@@ -1393,6 +1484,7 @@ function bindUI() {
   });
 
   document.getElementById('btn-top-view').addEventListener('click', () => setCameraPreset('top'));
+  document.getElementById('btn-sync-live').addEventListener('click', triggerLiveSync);
 
   function openEnvShortcut(envId) {
     if (!state.showControlGroup) {
@@ -1511,21 +1603,19 @@ function animate() {
 }
 
 async function bootstrap() {
-  const res = await fetch('./data/sensors.json');
+  // 偵測是否為本機支援即時同步的伺服器
+  try {
+    const capRes = await fetch('/api/capabilities', { cache: 'no-store' });
+    if (capRes.ok) {
+      const cap = await capRes.json();
+      state.liveSyncAvailable = Boolean(cap.liveSync);
+    }
+  } catch {}
+
+  const res = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
   rawSnapshot = await res.json();
   state.stations = structuredClone(rawSnapshot.stations);
   state.environmentStations = structuredClone(rawSnapshot.environmentStations);
-
-  document.getElementById('captured-time').textContent = rawSnapshot.capturedAt;
-
-  // B1 氣象摘要
-  const b1 = state.environmentStations.find(e => e.id === 'B1_ENV');
-  if (b1) {
-    const t = (b1.sensors.reduce((a, s) => a + s.temp, 0) / b1.sensors.length).toFixed(1);
-    const h = (b1.sensors.reduce((a, s) => a + s.humidity, 0) / b1.sensors.length).toFixed(0);
-    const l = Math.round(b1.sensors.reduce((a, s) => a + s.lux, 0) / b1.sensors.length / 1000);
-    document.getElementById('env-summary').textContent = `${t}°C / ${h}% / ${l}k lux`;
-  }
 
   initScene();
   buildSensorObjects();
