@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大林薯光案場 — 3D 太陽能追日陣列與土壤補水可視化</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D 畫布 -->
+    <div id="canvas-wrap">
+      <div id="webgl-container"></div>
+      <div id="label-container"></div>
+    </div>
+
+    <!-- 頂部狀態列 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">☀️</div>
+        <div>
+          <h1>大林薯光案場 3D 補水監控系統</h1>
+          <div class="subtitle">20 排單軸追日 × 樂農監測 ｜ 實測：<span id="captured-time">--</span></div>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-pill critical" id="kpi-critical" title="低於急需補水門檻">
+          <span class="dot"></span>
+          <span>急需補水</span>
+          <strong id="count-critical">0</strong>
+        </div>
+        <div class="kpi-pill warning" id="kpi-warning" title="介於建議補水與急需補水之間">
+          <span class="dot"></span>
+          <span>建議補水</span>
+          <strong id="count-warning">0</strong>
+        </div>
+        <div class="kpi-pill healthy" id="kpi-healthy" title="水分適中或充沛">
+          <span class="dot"></span>
+          <span>水分充足</span>
+          <strong id="count-healthy">0</strong>
+        </div>
+        <div class="kpi-pill env" id="kpi-env" title="B1 位置溫濕光度計平均值">
+          <span>🌤 B1 氣象</span>
+          <strong id="env-summary">--</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
+        <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
+        <button class="btn btn-primary" id="btn-import" title="貼上或匯入最新數據">📥 更新數據</button>
+      </div>
+    </header>
+
+    <!-- 左側控制與 5 台設備清單 -->
+    <aside class="sidebar left-panel">
+      <section class="panel-block">
+        <div class="block-header">
+          <h2>📍 五大土壤監測點位</h2>
+          <span class="badge">點選飛往 3D 位置</span>
+        </div>
+        <div id="station-list" class="station-list"></div>
+
+        <label class="toggle-row compact-toggle">
+          <input type="checkbox" id="toggle-control-group" />
+          <span>加顯左上角「對照組」與 B1 氣象站</span>
+        </label>
+      </section>
+
+      <section class="panel-block">
+        <div class="block-header">
+          <h2>💧 補水可視化模式</h2>
+        </div>
+
+        <div class="segmented" id="metric-mode">
+          <button class="seg-btn active" data-mode="minMoisture" title="取每組兩支感測器的較低值，最容易抓出局部乾旱">最乾點優先</button>
+          <button class="seg-btn" data-mode="avgMoisture" title="取每組兩支感測器的平均土濕">平均土濕</button>
+          <button class="seg-btn" data-mode="temp" title="檢視土壤溫度分佈">土壤溫度</button>
+          <button class="seg-btn" data-mode="ec" title="檢視土壤電導率分佈">電導率 EC</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>🔴 急需補水門檻</span>
+            <strong id="val-critical">12%</strong>
+          </div>
+          <input type="range" id="slider-critical" min="3" max="22" step="1" value="12" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>🟠 建議補水門檻</span>
+            <strong id="val-warning">18%</strong>
+          </div>
+          <input type="range" id="slider-warning" min="8" max="30" step="1" value="18" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>🔥 補水熱區顯色強度</span>
+            <strong id="val-heat-opacity">82%</strong>
+          </div>
+          <input type="range" id="slider-heat-opacity" min="0" max="100" step="5" value="82" />
+        </div>
+      </section>
+
+      <section class="panel-block">
+        <div class="block-header">
+          <h2>☀️ 追日陣列與視角控制</h2>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>🕒 日照時間（追日傾角）</span>
+            <strong id="val-sun-hour">09:45（+26°）</strong>
+          </div>
+          <input type="range" id="slider-sun-hour" min="6" max="18" step="0.25" value="9.75" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>🪟 光電板透明度（透視下方土壤）</span>
+            <strong id="val-panel-opacity">62%</strong>
+          </div>
+          <input type="range" id="slider-panel-opacity" min="0" max="100" step="5" value="62" />
+        </div>
+
+        <div class="camera-grid">
+          <button class="btn btn-chip" data-cam="overview">3D 全景</button>
+          <button class="btn btn-chip" data-cam="top">平面圖視角</button>
+          <button class="btn btn-chip" data-cam="aerial">空拍對照角</button>
+          <button class="btn btn-chip danger-chip" data-cam="dry">聚焦缺水區</button>
+        </div>
+
+        <label class="toggle-row compact-toggle">
+          <input type="checkbox" id="toggle-labels" checked />
+          <span>顯示 3D 浮動數值標籤</span>
+        </label>
+        <label class="toggle-row compact-toggle">
+          <input type="checkbox" id="toggle-auto-sun" />
+          <span>自動演示一日追日軌跡</span>
+        </label>
+      </section>
+    </aside>
+
+    <!-- 右側點位詳細資訊與模擬補水面板 -->
+    <aside class="sidebar right-panel" id="detail-panel">
+      <div class="block-header">
+        <h2 id="detail-title">點位詳細診斷</h2>
+        <button class="icon-close" id="btn-close-detail" title="收合面板">✕</button>
+      </div>
+      <div id="detail-content"></div>
+    </aside>
+
+    <!-- 底部圖例 -->
+    <footer class="legend-bar">
+      <div class="legend-title" id="legend-title">土壤含水率補水圖例（IDW 空間熱區插值）</div>
+      <div class="legend-scale">
+        <div class="legend-gradient" id="legend-gradient"></div>
+        <div class="legend-ticks" id="legend-ticks">
+          <span>0% 嚴重乾旱</span>
+          <span>12% 急需補水</span>
+          <span>18% 建議補水</span>
+          <span>25% 適中</span>
+          <span>35%+ 充沛</span>
+        </div>
+      </div>
+      <div class="legend-hint">操作：左鍵旋轉 ｜ 右鍵平移 ｜ 滾輪縮放 ｜ 點選 3D 站點檢視雙感測器明細</div>
+    </footer>
+
+    <!-- 參考圖片彈窗 -->
+    <div class="modal-backdrop hidden" id="image-modal">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h3 id="image-modal-title">參考圖面</h3>
+          <button class="icon-close" id="btn-close-image-modal">✕</button>
+        </div>
+        <div class="modal-body image-modal-body">
+          <img id="image-modal-img" src="" alt="案場參考圖" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 數據匯入彈窗 -->
+    <div class="modal-backdrop hidden" id="import-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>📥 更新或匯入感測數據</h3>
+          <button class="icon-close" id="btn-close-import-modal">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">您可以直接貼上從樂農系統匯出的 JSON 陣列（或修改下方格式），系統會即時重繪 3D 補水熱區與警示狀態。</p>
+          <textarea id="import-textarea" rows="12" spellcheck="false"></textarea>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="btn-reset-snapshot">↺ 還原 2026-12-07 09:47 實測值</button>
+            <button class="btn btn-primary" id="btn-apply-import">套用並更新 3D 熱區</button>
+          </div>
+          <div id="import-msg" class="import-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

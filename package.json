@@ -1,0 +1,12 @@
+{
+  "name": "dalin-solar-soil-3d",
+  "version": "1.0.0",
+  "description": "大林薯光案場 — 太陽能追日陣列與土壤水分 3D 補水可視化系統 (Three.js)",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}
