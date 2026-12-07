@@ -539,13 +539,13 @@ function buildLandmarks() {
   scene.add(shedLabel);
   envVisuals.push({ group: shedGroup, label: shedLabel, alwaysVisible: true });
 
-  // 左上角無遮蔭對照組標示框
+  // 左上角無遮蔭對照組標示框（涵蓋對照組土壤與外側對照組光度站）
   const ctrlZone = new THREE.Mesh(
-    new THREE.PlaneGeometry(9.5, 11.5),
+    new THREE.PlaneGeometry(14.0, 21.0),
     new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
   );
   ctrlZone.rotation.x = -Math.PI / 2;
-  ctrlZone.position.set(colToX(21.6), 0.07, -24.5);
+  ctrlZone.position.set(colToX(22.2), 0.07, -19.5);
   scene.add(ctrlZone);
   envVisuals.push({ group: ctrlZone, isControlOnly: true });
 }
@@ -802,7 +802,7 @@ function buildSensorObjects() {
       <div class="l-sub">${Math.round(avgLux / 1000)}k lux</div>
     `;
     const label = new CSS2DObject(div);
-    label.position.set(0, envSt.id === 'B1_ENV' ? 18.0 : 5.8, 0);
+    label.position.set(0, envSt.id === 'B1_ENV' ? 18.0 : 8.2, 0);
     group.add(label);
     scene.add(group);
     envVisuals.push({ group, label, isControlOnly: true });
@@ -1392,15 +1392,20 @@ function bindUI() {
     btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
   });
 
-  document.getElementById('kpi-env').addEventListener('click', () => {
-    // 若尚未顯示 B1 氣象站標記，自動勾選讓使用者在 3D 畫面也能看到 B1 位置
+  document.getElementById('btn-top-view').addEventListener('click', () => setCameraPreset('top'));
+
+  function openEnvShortcut(envId) {
     if (!state.showControlGroup) {
       state.showControlGroup = true;
       document.getElementById('toggle-control-group').checked = true;
       updateAllVisuals();
     }
-    selectEnvStation('B1_ENV', true);
-  });
+    selectEnvStation(envId, true);
+  }
+
+  document.getElementById('kpi-env').addEventListener('click', () => openEnvShortcut('B1_ENV'));
+  document.getElementById('btn-jump-b1').addEventListener('click', () => openEnvShortcut('B1_ENV'));
+  document.getElementById('btn-jump-ctrl-lux').addEventListener('click', () => openEnvShortcut('CTRL_ENV'));
 
   document.getElementById('btn-close-detail').addEventListener('click', () => {
     document.getElementById('detail-panel').classList.add('collapsed');

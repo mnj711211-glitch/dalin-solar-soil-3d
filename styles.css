@@ -454,6 +454,24 @@ input[type="range"] {
   margin-bottom: 10px;
 }
 
+.env-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.env-chip {
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #bae6fd;
+  background: rgba(12, 74, 110, 0.35);
+}
+
+.env-chip:hover {
+  background: rgba(14, 116, 144, 0.55);
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

@@ -243,8 +243,8 @@
       "gatewaySsid": "tb3213",
       "reportIntervalSec": 300,
       "dashboardUrl": "https://agri.webduino.cc/VNyvRyXW/",
-      "col": 21.6,
-      "rowFrac": 0.15,
+      "col": 22.8,
+      "rowFrac": 0.38,
       "sensors": [
         {
           "name": "樹薯對照組光度 (tb3228)",

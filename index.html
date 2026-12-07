@@ -55,6 +55,7 @@
       </div>
 
       <div class="top-actions">
+        <button class="btn btn-ghost" id="btn-top-view" title="一鍵回到正上方平面俯視圖">⬆️ 上視圖</button>
         <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
         <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
         <button class="btn btn-primary" id="btn-import" title="貼上或匯入最新數據">📥 更新數據</button>
@@ -74,6 +75,11 @@
           <input type="checkbox" id="toggle-control-group" />
           <span>加顯左上角「對照組」與 B1 氣象站</span>
         </label>
+
+        <div class="env-quick-grid">
+          <button class="btn btn-chip env-chip" id="btn-jump-b1" title="飛往 B1 氣象站並檢視 tb2951 明細">🌤 B1 氣象站</button>
+          <button class="btn btn-chip env-chip" id="btn-jump-ctrl-lux" title="飛往對照組光度並檢視 tb2952 明細">☀ 對照組光度</button>
+        </div>
       </section>
 
       <section class="panel-block">
