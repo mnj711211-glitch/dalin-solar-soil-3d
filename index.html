@@ -115,16 +115,33 @@
 
       <section class="panel-block">
         <div class="block-header">
-          <h2>☀️ 追日陣列與視角控制</h2>
+          <h2>☀️ 真實天文追日與視角</h2>
+          <span class="badge">23.61°N 120.46°E</span>
+        </div>
+
+        <div class="date-row">
+          <label for="input-solar-date">📅 日照日期</label>
+          <input type="date" id="input-solar-date" value="2026-12-07" />
+        </div>
+
+        <div class="solar-telemetry" id="solar-telemetry">
+          <div>日出／日落：<strong id="val-sun-times">--</strong></div>
+          <div>太陽位置：<strong id="val-sun-pos">--</strong></div>
+          <div>追日狀態：<strong id="val-tracker-mode">--</strong></div>
         </div>
 
         <div class="slider-group">
           <div class="slider-label">
-            <span>🕒 日照時間（追日傾角）</span>
-            <strong id="val-sun-hour">09:45（+26°）</strong>
+            <span>🕒 當地時間（UTC+8）</span>
+            <strong id="val-sun-hour">09:45（朝東 40°）</strong>
           </div>
-          <input type="range" id="slider-sun-hour" min="6" max="18" step="0.25" value="9.75" />
+          <input type="range" id="slider-sun-hour" min="5" max="19.5" step="0.1" value="9.75" />
         </div>
+
+        <label class="toggle-row compact-toggle" style="margin-bottom:8px">
+          <input type="checkbox" id="toggle-backtracking" checked />
+          <span>啟用逆追蹤防遮蔭（Backtracking）</span>
+        </label>
 
         <div class="slider-group">
           <div class="slider-label">
@@ -147,7 +164,7 @@
         </label>
         <label class="toggle-row compact-toggle">
           <input type="checkbox" id="toggle-auto-sun" />
-          <span>自動演示一日追日軌跡</span>
+          <span>自動演示一日真實追日軌跡</span>
         </label>
       </section>
     </aside>

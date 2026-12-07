@@ -30,6 +30,14 @@ const COLUMN_LAYOUT = [
 ];
 
 const COL_SPACING = 4.9;
+const PANEL_WIDTH = 2.35;
+const TRACKER_GCR = PANEL_WIDTH / COL_SPACING; // 地面覆蓋率 ≈ 0.4796（用於 NREL 逆追蹤防遮蔭）
+const MAX_TILT_DEG = 50; // 單軸追日標準最大機械傾角 ±50°
+const SITE_GPS = {
+  lat: 23.610300627951755,
+  lon: 120.45784779034716,
+  tzOffset: 8 // 台灣標準時間 UTC+8
+};
 const FIELD_BOUNDS = { minX: -58, maxX: 56, minZ: -38, maxZ: 40 };
 
 function colToX(colNumber) {
@@ -61,7 +69,9 @@ let state = {
   criticalThreshold: 12,
   warningThreshold: 18,
   heatOpacity: 0.82,
+  solarDate: '2026-12-07',
   sunHour: 9.75,
+  backtracking: true,
   panelOpacity: 0.62,
   showControlGroup: false,
   showLabels: true,
@@ -69,7 +79,7 @@ let state = {
 };
 
 // Three.js 物件參考
-let scene, camera, renderer, labelRenderer, controls, sunLight, hemiLight, sunSphere;
+let scene, camera, renderer, labelRenderer, controls, sunLight, hemiLight, sunSphere, sunArcLine, sunRayLine;
 let trackerPivots = [];
 let panelMaterial = null;
 let heatmapCanvas, heatmapCtx, heatmapTexture, heatmapMesh;
@@ -247,17 +257,30 @@ function initScene() {
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  // 太陽視覺球
+  // 太陽視覺球 + 3D 太陽運行弧線 + 陽光指向線
   sunSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(2.8, 20, 20),
+    new THREE.SphereGeometry(2.4, 24, 24),
     new THREE.MeshBasicMaterial({ color: 0xfde047 })
   );
   scene.add(sunSphere);
+
+  sunArcLine = new THREE.Line(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
+  );
+  scene.add(sunArcLine);
+
+  sunRayLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.32 })
+  );
+  scene.add(sunRayLine);
 
   buildEnvironmentGround();
   buildSolarTrackerArray();
   buildLandmarks();
   buildHeatmapLayer();
+  rebuildSolarArc();
   updateSunAndTrackers();
 
   // 射線點擊選取 3D 站點
@@ -846,37 +869,182 @@ function updateAllVisuals() {
 }
 
 // ============================================================
-// 7. 追日傾角與日照光源更新
+// 7. 真實 NOAA 太陽天文位置 + NREL 單軸追日／逆追蹤演算法
+//    座標：23.610300627951755°N, 120.45784779034716°E (UTC+8)
+//    場景座標軸：+X = 東(右)、-X = 西(左)、-Z = 北(上)、+Z = 南(下)、+Y = 上
 // ============================================================
+function getDayOfYear(dateStr) {
+  const [y, m, d] = (dateStr || '2026-12-07').split('-').map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 12) - 1, d || 7));
+  const start = new Date(Date.UTC(y || 2026, 0, 0));
+  return Math.floor((dt - start) / 86400000);
+}
+
+function calcSolarPosition(dateStr, localHour) {
+  const doy = getDayOfYear(dateStr);
+  const latRad = THREE.MathUtils.degToRad(SITE_GPS.lat);
+
+  // NOAA 簡化分數年角 γ (radians)
+  const gamma = (2 * Math.PI / 365) * (doy - 1 + (localHour - 12) / 24);
+
+  // 均時差 Equation of Time (分鐘)
+  const eqTime = 229.18 * (
+    0.000075
+    + 0.001868 * Math.cos(gamma)
+    - 0.032077 * Math.sin(gamma)
+    - 0.014615 * Math.cos(2 * gamma)
+    - 0.040849 * Math.sin(2 * gamma)
+  );
+
+  // 太陽赤緯 Declination (radians)
+  const decl =
+    0.006918
+    - 0.399912 * Math.cos(gamma)
+    + 0.070257 * Math.sin(gamma)
+    - 0.006758 * Math.cos(2 * gamma)
+    + 0.000907 * Math.sin(2 * gamma)
+    - 0.002697 * Math.cos(3 * gamma)
+    + 0.00148 * Math.sin(3 * gamma);
+
+  // 真太陽時與時角 Hour Angle (度：上午負、下午正)
+  const timeOffsetMin = eqTime + 4 * SITE_GPS.lon - 60 * SITE_GPS.tzOffset;
+  const tstMin = localHour * 60 + timeOffsetMin;
+  const haDeg = (tstMin / 4) - 180;
+  const haRad = THREE.MathUtils.degToRad(haDeg);
+
+  // 天頂角與太陽仰角 Elevation
+  const cosZenith = Math.max(-1, Math.min(1,
+    Math.sin(latRad) * Math.sin(decl) + Math.cos(latRad) * Math.cos(decl) * Math.cos(haRad)
+  ));
+  const zenithRad = Math.acos(cosZenith);
+  const elevRad = Math.PI / 2 - zenithRad;
+  const elevDeg = THREE.MathUtils.radToDeg(elevRad);
+
+  // 太陽方位角 Azimuth（正北=0°、正東=90°、正南=180°、正西=270°）
+  const sinZenith = Math.max(1e-6, Math.sin(zenithRad));
+  const cosAz = Math.max(-1, Math.min(1,
+    (Math.sin(decl) - Math.sin(latRad) * cosZenith) / (Math.cos(latRad) * sinZenith)
+  ));
+  let azimDeg = THREE.MathUtils.radToDeg(Math.acos(cosAz));
+  if (haDeg > 0) azimDeg = 360 - azimDeg;
+  const azimRad = THREE.MathUtils.degToRad(azimDeg);
+
+  // 轉為 Three.js 單位向量（+X=東、+Y=上、+Z=南、-Z=北）
+  const sx = Math.cos(elevRad) * Math.sin(azimRad);
+  const sy = Math.sin(elevRad);
+  const sz = -Math.cos(elevRad) * Math.cos(azimRad);
+
+  // 日出與日落時刻估算（含大氣折射 90.833°）
+  const cosHaSR = Math.max(-1, Math.min(1,
+    (Math.cos(THREE.MathUtils.degToRad(90.833)) / (Math.cos(latRad) * Math.cos(decl))) - Math.tan(latRad) * Math.tan(decl)
+  ));
+  const haSRDeg = THREE.MathUtils.radToDeg(Math.acos(cosHaSR));
+  const solarNoonHour = (720 - 4 * SITE_GPS.lon - eqTime + 60 * SITE_GPS.tzOffset) / 60;
+  const sunriseHour = solarNoonHour - haSRDeg / 15;
+  const sunsetHour = solarNoonHour + haSRDeg / 15;
+
+  return { elevDeg, azimDeg, sx, sy, sz, sunriseHour, sunsetHour, solarNoonHour };
+}
+
+function formatHour(h) {
+  const totalMin = Math.round(h * 60);
+  const hh = Math.floor(totalMin / 60);
+  const mm = totalMin % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function azimuthToCompass(az) {
+  const dirs = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+  return dirs[Math.round(az / 45) % 8];
+}
+
+function rebuildSolarArc() {
+  if (!sunArcLine) return;
+  const arcRadius = 74;
+  const pts = [];
+  for (let h = 4.5; h <= 19.5; h += 0.1) {
+    const sol = calcSolarPosition(state.solarDate, h);
+    if (sol.elevDeg >= 0) {
+      pts.push(new THREE.Vector3(sol.sx * arcRadius, sol.sy * arcRadius, sol.sz * arcRadius));
+    }
+  }
+  sunArcLine.geometry.dispose();
+  sunArcLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+}
+
 function updateSunAndTrackers() {
-  const hour = state.sunHour; // 6 ~ 18
-  const progress = (hour - 6) / 12; // 0 (日出/東/右) ~ 1 (日落/西/左)
-  const elev = Math.sin(progress * Math.PI) * (Math.PI * 0.42) + 0.14;
-  // 東在右 (+X)、西在左 (-X)：上午 azim > 0 (右側日出)，下午 azim < 0 (左側日落)
-  const azim = (0.5 - progress) * Math.PI * 0.85;
-  const radius = 115;
+  const sol = calcSolarPosition(state.solarDate, state.sunHour);
+  const lightRadius = 125;
+  const orbRadius = 74;
 
-  const sx = Math.sin(azim) * Math.cos(elev) * radius;
-  const sy = Math.sin(elev) * radius;
-  // 台灣位於北半球，正午太陽略偏南 (+Z)
-  const sz = Math.cos(azim) * Math.cos(elev) * radius * 0.35;
+  const isDay = sol.elevDeg > 0.5;
+  if (isDay) {
+    sunLight.position.set(sol.sx * lightRadius, sol.sy * lightRadius, sol.sz * lightRadius);
+    const sunStrength = Math.min(1, Math.sin(THREE.MathUtils.degToRad(sol.elevDeg)) * 1.45 + 0.25);
+    sunLight.intensity = 2.35 * sunStrength;
+    hemiLight.intensity = 0.55 + 0.45 * sunStrength;
+    // 清晨／黃昏偏暖橘色、正午偏明亮日光白
+    sunLight.color.setHSL(0.11, Math.max(0.08, 0.72 - sol.elevDeg / 55), 0.96);
 
-  sunLight.position.set(sx, sy, sz);
-  sunSphere.position.set(sx * 0.9, sy * 0.9, sz * 0.9);
+    const orbPos = new THREE.Vector3(sol.sx * orbRadius, sol.sy * orbRadius, sol.sz * orbRadius);
+    sunSphere.position.copy(orbPos);
+    sunSphere.visible = true;
 
-  // 單軸追日板傾角（右手定則繞 +Z 軸）：
-  // 上午朝東(右 +X) 需 rotation.z < 0（-45°），正午水平 0°，下午朝西(左 -X) 需 rotation.z > 0（+45°）
-  const eastWestDeg = Math.round((0.5 - progress) * 90);
-  const tiltRad = THREE.MathUtils.degToRad(-eastWestDeg);
+    sunRayLine.geometry.setFromPoints([orbPos, new THREE.Vector3(0, 2.5, 0)]);
+    sunRayLine.visible = true;
+    scene.background.setHex(0x0d182b);
+  } else {
+    // 夜間／日出前／日落後
+    sunLight.position.set(0, 40, 20);
+    sunLight.intensity = 0.22;
+    hemiLight.intensity = 0.35;
+    sunSphere.visible = false;
+    sunRayLine.visible = false;
+    scene.background.setHex(0x060b16);
+  }
+
+  // 計算真實水平南北軸單軸追日傾角（正值＝朝東/右，負值＝朝西/左）
+  let trackerDeg = 0;
+  let modeText = '夜間水平停放（0°）';
+
+  if (isDay) {
+    const idealRad = Math.atan2(sol.sx, sol.sy); // 垂直於南北轉軸的真實太陽入射投影角
+    const idealDeg = THREE.MathUtils.radToDeg(idealRad);
+    let targetDeg = idealDeg;
+
+    if (state.backtracking && Math.cos(idealRad) < TRACKER_GCR) {
+      // NREL Backtracking 逆追蹤演算法：低仰角時自動回平，避免前排遮擋後排
+      const ratio = Math.max(-1, Math.min(1, Math.cos(idealRad) / TRACKER_GCR));
+      const corrDeg = THREE.MathUtils.radToDeg(Math.acos(ratio));
+      targetDeg = idealDeg - Math.sign(idealDeg) * corrDeg;
+      modeText = '逆追蹤防遮蔭（Backtracking）';
+    } else {
+      modeText = Math.abs(idealDeg) > MAX_TILT_DEG
+        ? `達機械最大傾角（±${MAX_TILT_DEG}°）`
+        : '正常即時追日';
+    }
+
+    trackerDeg = Math.max(-MAX_TILT_DEG, Math.min(MAX_TILT_DEG, targetDeg));
+  }
+
+  // Three.js 右手定則繞 +Z 軸：rotation.z < 0 面板法線朝 +X（東/右）；rotation.z > 0 朝 -X（西/左）
+  const tiltRad = THREE.MathUtils.degToRad(-trackerDeg);
   trackerPivots.forEach(p => { p.rotation.z = tiltRad; });
 
-  const hh = Math.floor(hour);
-  const mm = Math.round((hour - hh) * 60);
-  const timeStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  // 更新左側天文與追日讀數
+  const timeStr = formatHour(state.sunHour);
   let dirLabel = '水平 0°';
-  if (eastWestDeg > 0) dirLabel = `朝東 ${eastWestDeg}°`;
-  else if (eastWestDeg < 0) dirLabel = `朝西 ${Math.abs(eastWestDeg)}°`;
+  if (Math.abs(trackerDeg) >= 0.5) {
+    dirLabel = trackerDeg > 0
+      ? `朝東 ${trackerDeg.toFixed(1)}°`
+      : `朝西 ${Math.abs(trackerDeg).toFixed(1)}°`;
+  }
   document.getElementById('val-sun-hour').textContent = `${timeStr}（${dirLabel}）`;
+  document.getElementById('val-sun-times').textContent = `${formatHour(sol.sunriseHour)} ～ ${formatHour(sol.sunsetHour)}`;
+  document.getElementById('val-sun-pos').textContent = isDay
+    ? `仰角 ${sol.elevDeg.toFixed(1)}° ｜ 方位 ${sol.azimDeg.toFixed(0)}°（${azimuthToCompass(sol.azimDeg)}）`
+    : `地平線下（${sol.elevDeg.toFixed(1)}°）`;
+  document.getElementById('val-tracker-mode').textContent = modeText;
 }
 
 // ============================================================
@@ -1108,6 +1276,19 @@ function bindUI() {
     if (heatmapMesh) heatmapMesh.material.opacity = state.heatOpacity;
   });
 
+  document.getElementById('input-solar-date').addEventListener('change', (e) => {
+    if (e.target.value) {
+      state.solarDate = e.target.value;
+      rebuildSolarArc();
+      updateSunAndTrackers();
+    }
+  });
+
+  document.getElementById('toggle-backtracking').addEventListener('change', (e) => {
+    state.backtracking = e.target.checked;
+    updateSunAndTrackers();
+  });
+
   document.getElementById('slider-sun-hour').addEventListener('input', (e) => {
     state.sunHour = Number(e.target.value);
     updateSunAndTrackers();
@@ -1205,10 +1386,13 @@ function animate() {
   const dt = clock.getDelta();
   const elapsed = clock.getElapsedTime();
 
-  // 自動追日演示
+  // 自動追日演示（從當日日出前 15 分鐘播到日落後 15 分鐘，呈現完整逆追蹤→追日→逆追蹤→停放）
   if (state.autoSun) {
-    state.sunHour += dt * 1.1;
-    if (state.sunHour > 18) state.sunHour = 6;
+    const solRange = calcSolarPosition(state.solarDate, 12);
+    const startH = Math.max(5, solRange.sunriseHour - 0.25);
+    const endH = Math.min(19.5, solRange.sunsetHour + 0.25);
+    state.sunHour += dt * 1.05;
+    if (state.sunHour > endH || state.sunHour < startH) state.sunHour = startH;
     document.getElementById('slider-sun-hour').value = state.sunHour.toFixed(2);
     updateSunAndTrackers();
   }
