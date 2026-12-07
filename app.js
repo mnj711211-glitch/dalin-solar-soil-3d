@@ -790,9 +790,18 @@ function buildSensorObjects() {
 
     const div = document.createElement('div');
     div.className = 'label-3d env-label';
-    div.style.pointerEvents = 'none';
+    if (envSt.id === 'B1_ENV') {
+      div.style.pointerEvents = 'auto';
+      div.title = '點選檢視 B1 樂農小主機 Pro（tb2951）三支氣象感測明細';
+      div.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectEnvStation(envSt.id, true);
+      });
+    } else {
+      div.style.pointerEvents = 'none';
+    }
     div.innerHTML = `
-      <div class="l-title">🌤 ${envSt.id === 'B1_ENV' ? 'B1 氣象站' : '對照組光度'}</div>
+      <div class="l-title">🌤 ${envSt.id === 'B1_ENV' ? 'B1 氣象站 (tb2951)' : '對照組光度'}</div>
       <div class="l-val">${avgTemp}°C / ${avgHum}%</div>
       <div class="l-sub">${Math.round(avgLux / 1000)}k lux</div>
     `;
@@ -1215,6 +1224,66 @@ function selectStation(stationId, shouldFly = false) {
   }
 }
 
+function selectEnvStation(envId, shouldFly = false) {
+  const envSt = state.environmentStations.find(e => e.id === envId);
+  if (!envSt) return;
+  state.selectedStationId = null;
+  renderStationList();
+
+  const panel = document.getElementById('detail-panel');
+  panel.classList.remove('collapsed');
+  document.getElementById('detail-title').textContent = `🌤 ${envSt.zoneLabel}`;
+
+  const avgTemp = (envSt.sensors.reduce((a, s) => a + s.temp, 0) / envSt.sensors.length).toFixed(1);
+  const avgHum = (envSt.sensors.reduce((a, s) => a + s.humidity, 0) / envSt.sensors.length).toFixed(1);
+  const avgLux = Math.round(envSt.sensors.reduce((a, s) => a + s.lux, 0) / envSt.sensors.length);
+
+  const sensorsHtml = envSt.sensors.map(s => `
+    <div class="sensor-subcard">
+      <div class="sensor-subhead">
+        <strong>${s.name}</strong>
+        <span class="ssid-tag">${s.status || '線上'} · ${s.deviceId || s.ssid}</span>
+      </div>
+      <div class="sensor-time">最後更新：${s.updatedAt}</div>
+      <div class="sensor-grid">
+        <div class="metric-box">
+          <span>氣溫</span>
+          <strong style="color:#fcd34d">${s.temp.toFixed(1)}°C</strong>
+        </div>
+        <div class="metric-box">
+          <span>相對濕度</span>
+          <strong style="color:#7dd3fc">${s.humidity.toFixed(1)}%</strong>
+        </div>
+        <div class="metric-box">
+          <span>光照度</span>
+          <strong style="color:#fde047">${Math.round(s.lux).toLocaleString()}</strong>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  const linkBtn = envSt.dashboardUrl
+    ? `<a class="btn btn-water" style="display:block;text-align:center;text-decoration:none;" href="${envSt.dashboardUrl}" target="_blank" rel="noopener noreferrer">🔗 開啟樂農小主機 Pro 即時儀表板</a>`
+    : '';
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="advice-box healthy">
+      🌤 <b>B1 氣象站總覽（${envSt.sensors.length} / ${envSt.sensors.length} 線上）</b><br/>
+      平均氣溫 <b>${avgTemp}°C</b> ｜ 平均濕度 <b>${avgHum}%</b> ｜ 平均光照 <b>${avgLux.toLocaleString()} Lux</b>
+    </div>
+    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px;">
+      來源主機：<b>儀表板-${envSt.hostId || 'tb2951'}</b> ｜ LoRa 閘道：<b>${envSt.gatewaySsid || 'tb3220'}</b>（每 ${envSt.reportIntervalSec || 300} 秒回報）
+    </div>
+    ${sensorsHtml}
+    ${linkBtn}
+  `;
+
+  if (shouldFly) {
+    const p = getStationWorldPos(envSt);
+    flyCameraTo(new THREE.Vector3(p.x + 12, 24, p.z + 24), new THREE.Vector3(p.x, 2, p.z));
+  }
+}
+
 function setCameraPreset(preset) {
   if (preset === 'overview') {
     flyCameraTo(new THREE.Vector3(2, 92, 122), new THREE.Vector3(-1, 0, -2));
@@ -1319,6 +1388,16 @@ function bindUI() {
 
   document.querySelectorAll('.camera-grid .btn-chip').forEach(btn => {
     btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+  });
+
+  document.getElementById('kpi-env').addEventListener('click', () => {
+    // 若尚未顯示 B1 氣象站標記，自動勾選讓使用者在 3D 畫面也能看到 B1 位置
+    if (!state.showControlGroup) {
+      state.showControlGroup = true;
+      document.getElementById('toggle-control-group').checked = true;
+      updateAllVisuals();
+    }
+    selectEnvStation('B1_ENV', true);
   });
 
   document.getElementById('btn-close-detail').addEventListener('click', () => {

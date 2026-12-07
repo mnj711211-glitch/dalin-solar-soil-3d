@@ -189,33 +189,43 @@
   "environmentStations": [
     {
       "id": "B1_ENV",
-      "zoneLabel": "B1 位置 (案場氣象站)",
+      "zoneLabel": "B1 位置（樂農小主機 Pro · tb2951）",
+      "hostId": "tb2951",
+      "gatewaySsid": "tb3220",
+      "reportIntervalSec": 300,
+      "dashboardUrl": "https://agri.webduino.cc/QNJYgbxK/dashboard",
       "col": 6,
       "rowFrac": 0.14,
       "sensors": [
         {
-          "name": "溫濕光度計1",
+          "name": "溫濕光度計1 (tb3229)",
           "ssid": "tb3229",
-          "temp": 30.1,
-          "humidity": 62.4,
-          "lux": 51641,
-          "updatedAt": "2026-12-07 09:43:58"
+          "deviceId": "axGjLp8k",
+          "status": "線上",
+          "temp": 33.3,
+          "humidity": 50.6,
+          "lux": 69856,
+          "updatedAt": "2026-12-07 12:28:58"
         },
         {
-          "name": "溫濕光度計2",
+          "name": "溫濕光度計2 (tb3230)",
           "ssid": "tb3230",
-          "temp": 30.5,
-          "humidity": 63.7,
-          "lux": 62584,
-          "updatedAt": "2026-12-07 09:45:38"
+          "deviceId": "DxVRw7x4",
+          "status": "線上",
+          "temp": 33.7,
+          "humidity": 51.9,
+          "lux": 72669,
+          "updatedAt": "2026-12-07 12:30:37"
         },
         {
-          "name": "溫濕光度計3",
+          "name": "溫濕光度計3 (tb3231)",
           "ssid": "tb3231",
-          "temp": 29.4,
-          "humidity": 64.4,
-          "lux": 60462,
-          "updatedAt": "2026-12-07 09:47:17"
+          "deviceId": "vxag4JXy",
+          "status": "線上",
+          "temp": 33.5,
+          "humidity": 51.5,
+          "lux": 69141,
+          "updatedAt": "2026-12-07 12:27:17"
         }
       ]
     },

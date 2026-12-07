@@ -135,6 +135,14 @@ html, body, #app {
 .kpi-pill.critical strong { color: #fca5a5; }
 .kpi-pill.warning strong { color: #fcd34d; }
 .kpi-pill.healthy strong { color: #86efac; }
+.kpi-pill.env {
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.kpi-pill.env:hover {
+  background: rgba(14, 116, 144, 0.45);
+  border-color: rgba(56, 189, 248, 0.7);
+}
 .kpi-pill.env strong { color: #7dd3fc; }
 
 .top-actions {
