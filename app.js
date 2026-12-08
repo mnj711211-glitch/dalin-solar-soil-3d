@@ -1351,6 +1351,31 @@ function showToast(message, isError = false) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
 }
 
+// 若部署於 GitHub Pages，直接從 raw.githubusercontent.com 讀取 main 最新 sensors.json，
+// 避免 GitHub Actions 用 GITHUB_TOKEN 推送時未觸發 Pages 重編譯而讀到舊快取
+function getRemoteSensorsUrl() {
+  const host = window.location.hostname || '';
+  if (host.endsWith('.github.io')) {
+    const owner = host.replace(/\.github\.io$/, '');
+    const repo = (window.location.pathname || '').split('/').filter(Boolean)[0];
+    if (owner && repo) {
+      return `https://raw.githubusercontent.com/${owner}/${repo}/main/data/sensors.json?t=${Date.now()}`;
+    }
+  }
+  return `./data/sensors.json?t=${Date.now()}`;
+}
+
+async function fetchLatestStaticSensors() {
+  const primaryUrl = getRemoteSensorsUrl();
+  try {
+    const r = await fetch(primaryUrl, { cache: 'no-store' });
+    if (r.ok) return await r.json();
+  } catch {}
+  const fallback = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (!fallback.ok) throw new Error(`載入數據失敗 (HTTP ${fallback.status})`);
+  return await fallback.json();
+}
+
 async function triggerLiveSync() {
   const btn = document.getElementById('btn-sync-live');
   if (!btn || btn.disabled) return;
@@ -1374,10 +1399,8 @@ async function triggerLiveSync() {
       const okCount = [r.agrikit?.ok, r.b1Pro?.ok, r.ctrlPro?.ok].filter(Boolean).length;
       modeLabel = `已即時同步 ${okCount}/3 套系統（最新偵測：${freshSnapshot.capturedAt}）`;
     } else {
-      // GitHub Pages 靜態模式：無快取重新抓最新由 GitHub Actions 更新的 sensors.json
-      const res = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`載入數據失敗 (HTTP ${res.status})`);
-      freshSnapshot = await res.json();
+      // GitHub Pages 靜態模式：直接讀取 main 分支最新的 sensors.json（免等 Pages 重建）
+      freshSnapshot = await fetchLatestStaticSensors();
       modeLabel = `已重新載入最新雲端數據（偵測時間：${freshSnapshot.capturedAt}）`;
     }
 
@@ -1612,8 +1635,7 @@ async function bootstrap() {
     }
   } catch {}
 
-  const res = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
-  rawSnapshot = await res.json();
+  rawSnapshot = await fetchLatestStaticSensors();
   state.stations = structuredClone(rawSnapshot.stations);
   state.environmentStations = structuredClone(rawSnapshot.environmentStations);
 
@@ -1622,6 +1644,21 @@ async function bootstrap() {
   bindUI();
   updateAllVisuals();
   animate();
+
+  // GitHub Pages 雲端模式每 5 分鐘自動靜默刷新最新數據（同事開著監控螢幕免手動按 F5）
+  if (!state.liveSyncAvailable) {
+    setInterval(async () => {
+      try {
+        const latest = await fetchLatestStaticSensors();
+        if (latest?.capturedAt && latest.capturedAt !== rawSnapshot?.capturedAt) {
+          rawSnapshot = latest;
+          state.stations = structuredClone(rawSnapshot.stations);
+          state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+          updateAllVisuals();
+        }
+      } catch {}
+    }, 5 * 60 * 1000);
+  }
 }
 
 bootstrap();

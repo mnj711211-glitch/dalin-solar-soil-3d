@@ -5,6 +5,11 @@ on:
     # 每 15 分鐘自動執行一次（GitHub Actions 免費排程）
     - cron: '*/15 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-sensors.yml'
+      - 'scripts/sync_sensors.js'
 
 permissions:
   contents: write
@@ -58,5 +63,6 @@ jobs:
             echo "感測數值無變動，略過提交。"
           else
             git commit -m "chore(data): 自動同步大林薯光案場最新感測數據"
+            git pull --rebase origin main
             git push
           fi
