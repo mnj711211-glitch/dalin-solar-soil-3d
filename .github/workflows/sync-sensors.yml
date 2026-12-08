@@ -2,8 +2,8 @@ name: 自動同步樂農系統與小主機感測數據
 
 on:
   schedule:
-    # 每 15 分鐘自動執行一次（GitHub Actions 免費排程）
-    - cron: '*/15 * * * *'
+    # 每天台灣時間 (UTC+8) 08:07 與 14:07 各同步一次（避開整點尖峰，夜間不執行）
+    - cron: '7 0,6 * * *'
   workflow_dispatch:
   push:
     branches: [main]
