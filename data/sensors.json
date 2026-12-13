@@ -3,7 +3,7 @@
   "siteId": "1529",
   "owner": "薯光能源股份有限公司",
   "planner": "開陽能源股份有限公司",
-  "capturedAt": "2026-12-12 22:42:31",
+  "capturedAt": "2026-12-13 21:14:11",
   "source": "樂農智慧農業系統 (agric-dashboard.webduino.io)",
   "defaultThresholds": {
     "criticalMoisture": 12,
@@ -25,10 +25,10 @@
         {
           "name": "狼尾草土壤A1",
           "ssid": "tb3222",
-          "temp": 21.9,
-          "moisture": 13.8,
+          "temp": 24,
+          "moisture": 13.6,
           "ec": 0.02,
-          "updatedAt": "2026-12-12 22:38:24",
+          "updatedAt": "2026-12-13 21:13:27",
           "deviceId": "38mvyyxj",
           "status": "線上"
         },
@@ -38,7 +38,7 @@
           "temp": 0,
           "moisture": 0,
           "ec": 0,
-          "updatedAt": "2026-12-12 22:40:04",
+          "updatedAt": "2026-12-13 21:10:04",
           "deviceId": "VXw7PBX5",
           "status": "離線"
         }
@@ -58,22 +58,22 @@
         {
           "name": "樹薯土壤A1",
           "ssid": "tb3221",
-          "temp": 22.4,
+          "temp": 25,
           "moisture": 23.8,
-          "ec": 0.21,
-          "updatedAt": "2026-12-12 22:35:32",
+          "ec": 0.19,
+          "updatedAt": "2026-12-13 21:10:35",
           "deviceId": "a8r4wvNQ",
-          "status": "離線"
+          "status": "線上"
         },
         {
           "name": "樹薯土壤A2",
           "ssid": "tb2636",
-          "temp": 22,
+          "temp": 24.6,
           "moisture": 8.2,
-          "ec": 0.05,
-          "updatedAt": "2026-12-12 22:37:13",
+          "ec": 0.04,
+          "updatedAt": "2026-12-13 21:12:13",
           "deviceId": "e8K4jWxA",
-          "status": "離線"
+          "status": "線上"
         }
       ]
     },
@@ -91,20 +91,20 @@
         {
           "name": "狼尾草土壤B1",
           "ssid": "tb3224",
-          "temp": 21.2,
-          "moisture": 24.5,
-          "ec": 0.3,
-          "updatedAt": "2026-12-12 22:38:25",
+          "temp": 24.2,
+          "moisture": 24.6,
+          "ec": 0.29,
+          "updatedAt": "2026-12-13 21:13:27",
           "deviceId": "jxDY3rNB",
           "status": "線上"
         },
         {
           "name": "狼尾草土壤B2",
           "ssid": "tb3225",
-          "temp": 20.7,
-          "moisture": 23.9,
-          "ec": 0.28,
-          "updatedAt": "2026-12-12 22:40:05",
+          "temp": 23.6,
+          "moisture": 23.8,
+          "ec": 0.27,
+          "updatedAt": "2026-12-13 21:10:05",
           "deviceId": "K8jPWjN2",
           "status": "線上"
         }
@@ -124,22 +124,22 @@
         {
           "name": "狼尾草土壤C1",
           "ssid": "tb3226",
-          "temp": 21.1,
-          "moisture": 11.9,
+          "temp": 24,
+          "moisture": 11.8,
           "ec": 0.02,
-          "updatedAt": "2026-12-12 22:38:25",
+          "updatedAt": "2026-12-13 21:08:35",
           "deviceId": "78MvQyx3",
-          "status": "線上"
+          "status": "離線"
         },
         {
           "name": "狼尾草土壤C2",
           "ssid": "tb3227",
-          "temp": 20.5,
-          "moisture": 7.7,
+          "temp": 23.7,
+          "moisture": 7.6,
           "ec": 0.04,
-          "updatedAt": "2026-12-12 22:40:06",
+          "updatedAt": "2026-12-13 21:00:10",
           "deviceId": "48PYWDxp",
-          "status": "線上"
+          "status": "離線"
         }
       ]
     },
@@ -157,20 +157,20 @@
         {
           "name": "樹薯土壤B1",
           "ssid": "tb3052",
-          "temp": 21.4,
-          "moisture": 19,
-          "ec": 0.07,
-          "updatedAt": "2026-12-12 22:40:45",
+          "temp": 24.3,
+          "moisture": 18.8,
+          "ec": 0.06,
+          "updatedAt": "2026-12-13 21:10:35",
           "deviceId": "VNyvnPXW",
           "status": "線上"
         },
         {
           "name": "樹薯土壤B2",
           "ssid": "tb2667",
-          "temp": 21.5,
-          "moisture": 10.7,
-          "ec": 0.05,
-          "updatedAt": "2026-12-12 22:42:12",
+          "temp": 23.9,
+          "moisture": 10.6,
+          "ec": 0.04,
+          "updatedAt": "2026-12-13 21:12:12",
           "deviceId": "vN225dNm",
           "status": "線上"
         }
@@ -194,21 +194,21 @@
           "name": "樹薯對照組土壤1",
           "ssid": "tb3035",
           "deviceId": "WxYjmGNA",
-          "status": "線上",
-          "temp": 22.8,
-          "moisture": 3.6,
+          "status": "離線",
+          "temp": 25.7,
+          "moisture": 3.5,
           "ec": 0.01,
-          "updatedAt": "2026-12-12 22:42:29"
+          "updatedAt": "2026-12-13 21:07:04"
         },
         {
           "name": "樹薯對照組土壤2",
           "ssid": "tb2666",
           "deviceId": "VxBmw58G",
-          "status": "線上",
-          "temp": 23.7,
-          "moisture": 13.7,
+          "status": "離線",
+          "temp": 25.9,
+          "moisture": 13.4,
           "ec": 0.05,
-          "updatedAt": "2026-12-12 22:39:08"
+          "updatedAt": "2026-12-13 21:08:50"
         }
       ]
     }
@@ -229,30 +229,30 @@
           "ssid": "tb3229",
           "deviceId": "axGjLp8k",
           "status": "線上",
-          "temp": 21.5,
-          "humidity": 85.2,
+          "temp": 24.4,
+          "humidity": 83.8,
           "lux": 0,
-          "updatedAt": "2026-12-12 22:39:13"
+          "updatedAt": "2026-12-13 21:14:11"
         },
         {
           "name": "溫濕光度計2 (tb3230)",
           "ssid": "tb3230",
           "deviceId": "DxVRw7x4",
           "status": "線上",
-          "temp": 21.4,
-          "humidity": 85.5,
+          "temp": 24.4,
+          "humidity": 83.6,
           "lux": 0,
-          "updatedAt": "2026-12-12 22:40:51"
+          "updatedAt": "2026-12-13 21:10:51"
         },
         {
           "name": "溫濕光度計3 (tb3231)",
           "ssid": "tb3231",
           "deviceId": "vxag4JXy",
           "status": "線上",
-          "temp": 21.5,
-          "humidity": 87.2,
+          "temp": 24.4,
+          "humidity": 84.5,
           "lux": 0,
-          "updatedAt": "2026-12-12 22:42:31"
+          "updatedAt": "2026-12-13 21:12:31"
         }
       ]
     },
@@ -270,14 +270,14 @@
           "name": "樹薯對照組光度 (tb3228)",
           "ssid": "tb3228",
           "deviceId": "J87y5KN4",
-          "status": "線上",
-          "temp": 21,
-          "humidity": 90.2,
+          "status": "離線",
+          "temp": 24.3,
+          "humidity": 85.6,
           "lux": 0,
-          "updatedAt": "2026-12-12 22:40:48"
+          "updatedAt": "2026-12-13 21:05:24"
         }
       ]
     }
   ],
-  "lastSyncedAt": "2026-12-12 22:42:53"
+  "lastSyncedAt": "2026-12-13 21:14:49"
 }
