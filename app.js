@@ -60,8 +60,10 @@ function getStationWorldPos(station) {
   const x = colToX(station.col);
   const colDef = COLUMN_LAYOUT.find(c => c.col === Math.round(station.col));
   if (colDef) {
+    // 往右（+X 方向）平移半個排距，讓感測立桿與主機箱位於兩排追日模組正中間走道，不穿刺模組
+    const aisleX = x + COL_SPACING * 0.5;
     const z = colDef.zStart + (colDef.zEnd - colDef.zStart) * station.rowFrac;
-    return new THREE.Vector3(x, 0, z);
+    return new THREE.Vector3(aisleX, 0, z);
   }
   // 對照組位於左上角無遮蔭空地
   const z = -29 + station.rowFrac * 45;
