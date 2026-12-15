@@ -5,10 +5,12 @@
   "totalSlaves": 84,
   "totalTrackers": 154,
   "zones": [
-    { "id": "Z1", "name": "第 1 區", "colRange": [1, 9], "label": "1–9 排", "color": "#38bdf8" },
-    { "id": "Z2", "name": "第 2 區", "colRange": [10, 15], "label": "10–15 排", "color": "#a78bfa" },
-    { "id": "Z3", "name": "第 3 區", "colRange": [16, 18], "label": "16–18 排", "color": "#34d399" },
-    { "id": "Z4", "name": "第 4 區", "colRange": [19, 20], "label": "19–20 排", "color": "#fbbf24" }
+    { "id": "M1", "name": "M1 區", "colRange": [1, 5], "label": "1–5 排 · A1～A13", "color": "#38bdf8" },
+    { "id": "M2", "name": "M2 區", "colRange": [6, 8], "label": "6–8 排 · B1～B13", "color": "#4ade80" },
+    { "id": "M3", "name": "M3 區", "colRange": [9, 11], "label": "9–11 排 · C1～C15", "color": "#e879f9" },
+    { "id": "M4", "name": "M4 區", "colRange": [12, 14], "label": "12–14 排 · D1～D15", "color": "#818cf8" },
+    { "id": "M5", "name": "M5 區", "colRange": [15, 18], "label": "15–18 排 · E1～E20", "color": "#22c55e" },
+    { "id": "M6", "name": "M6 區", "colRange": [19, 20], "label": "19–20 排 · F1～F8", "color": "#fbbf24" }
   ],
   "masters": [
     { "id": "M1", "addrRange": "Addr1-2", "uid": "43 03 18 0D", "controllers": ["PV1", "PV2"], "trackerCount": 23 },

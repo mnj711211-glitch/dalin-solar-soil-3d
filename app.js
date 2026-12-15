@@ -30,10 +30,12 @@ const COLUMN_LAYOUT = [
 ];
 
 const TRACKER_ZONES = [
-  { id: 'Z1', name: '第 1 區', minCol: 1, maxCol: 9, label: '1–9 排', color: '#38bdf8' },
-  { id: 'Z2', name: '第 2 區', minCol: 10, maxCol: 15, label: '10–15 排', color: '#a78bfa' },
-  { id: 'Z3', name: '第 3 區', minCol: 16, maxCol: 18, label: '16–18 排', color: '#34d399' },
-  { id: 'Z4', name: '第 4 區', minCol: 19, maxCol: 20, label: '19–20 排', color: '#fbbf24' }
+  { id: 'M1', name: 'M1 區', minCol: 1, maxCol: 5, label: '1–5 排', slavesLabel: 'A1～A13', color: '#38bdf8' },
+  { id: 'M2', name: 'M2 區', minCol: 6, maxCol: 8, label: '6–8 排', slavesLabel: 'B1～B13', color: '#4ade80' },
+  { id: 'M3', name: 'M3 區', minCol: 9, maxCol: 11, label: '9–11 排', slavesLabel: 'C1～C15', color: '#e879f9' },
+  { id: 'M4', name: 'M4 區', minCol: 12, maxCol: 14, label: '12–14 排', slavesLabel: 'D1～D15', color: '#818cf8' },
+  { id: 'M5', name: 'M5 區', minCol: 15, maxCol: 18, label: '15–18 排', slavesLabel: 'E1～E20', color: '#22c55e' },
+  { id: 'M6', name: 'M6 區', minCol: 19, maxCol: 20, label: '19–20 排', slavesLabel: 'F1～F8', color: '#fbbf24' }
 ];
 
 function getZoneForCol(col) {
@@ -92,8 +94,8 @@ let state = {
   trackerSourceMode: 'sepv', // 'sepv' | 'solar'
   angleScaleMode: 'abs100',  // 'abs100' (÷100 顯示 225.30°) | 'offset180' (顯示 朝西 45.30°)
   trackerPreset: 'live',     // 'live' | 'vehA' | 'vehB' | 'clean' | 'flat' | 'custom'
-  anomalyThresholdPct: 5.0,  // 各追日分區異常判定門檻（佔全行程 90° 之百分比，5% = ±4.5°）
-  anomalyThresholdDeg: 4.5,  // 對應度數（anomalyThresholdPct / 100 * 90）
+  anomalyThresholdPct: 10.0, // 各追日分區異常判定門檻（佔全行程 90° 之百分比，10% = ±9.0°）
+  anomalyThresholdDeg: 9.0,  // 對應度數（anomalyThresholdPct / 100 * 90）
   showTrackerAnomalyLabels: false,
   solarDate: '2026-12-15',
   sunHour: 15.08,
@@ -610,19 +612,19 @@ function buildSolarTrackerArray() {
   instPosts.castShadow = true;
   scene.add(instPosts);
 
-  // 北側四大追日分區地面標示牌（1-9 / 10-15 / 16-18 / 19-20）
+  // 北側六大追日主控分區地面標示牌（M1:1-5 / M2:6-8 / M3:9-11 / M4:12-14 / M5:15-18 / M6:19-20）
   TRACKER_ZONES.forEach((z) => {
-    const xLeft = colToX(z.maxCol) - 1.8;
-    const xRight = colToX(z.minCol) + 1.8;
+    const xLeft = colToX(z.maxCol) - 1.6;
+    const xRight = colToX(z.minCol) + 1.6;
     const cx = (xLeft + xRight) / 2;
-    const spanW = Math.max(8, xRight - xLeft);
+    const spanW = Math.max(7.6, xRight - xLeft);
     const colsInZone = COLUMN_LAYOUT.filter(c => c.col >= z.minCol && c.col <= z.maxCol);
-    const minZ = Math.min(...colsInZone.map(c => c.zStart)) - 5.8;
+    const minZ = Math.min(...colsInZone.map(c => c.zStart)) - 5.6;
 
     // 分區色帶線
     const barMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(spanW, 0.45),
-      new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.78 })
+      new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.82 })
     );
     barMesh.rotation.x = -Math.PI / 2;
     barMesh.position.set(cx, 0.1, minZ + 1.3);
@@ -630,23 +632,24 @@ function buildSolarTrackerArray() {
 
     const zc = document.createElement('canvas');
     zc.width = 320;
-    zc.height = 64;
+    zc.height = 68;
     const zctx = zc.getContext('2d');
-    zctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    zctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
     zctx.strokeStyle = z.color;
-    zctx.lineWidth = 3;
+    zctx.lineWidth = 3.5;
     zctx.beginPath();
-    zctx.roundRect(4, 6, 312, 52, 14);
+    zctx.roundRect(4, 6, 312, 56, 14);
     zctx.fill();
     zctx.stroke();
     zctx.fillStyle = z.color;
     zctx.font = 'bold 26px "Microsoft JhengHei", sans-serif';
     zctx.textAlign = 'center';
     zctx.textBaseline = 'middle';
-    zctx.fillText(`${z.name}（${z.label}）`, 160, 33);
+    zctx.fillText(`${z.name}（${z.label}）`, 160, 35);
 
+    const planeW = Math.min(11.6, Math.max(7.6, spanW * 0.92));
     const labelPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.min(13.5, Math.max(9.2, spanW * 0.85)), 2.4),
+      new THREE.PlaneGeometry(planeW, 2.2),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(zc), transparent: true })
     );
     labelPlane.rotation.x = -Math.PI / 2;
@@ -1336,7 +1339,7 @@ function applyTrackersTo3D() {
   // VEH-A / VEH-B / CLEAN 預設即為交錯姿態，不視為異常警示
   const isAlternatingPreset = ['vehA', 'vehB', 'clean'].includes(state.trackerPreset);
   const threshRaw = Math.round(state.anomalyThresholdDeg * 100);
-  const severeRaw = Math.max(1000, threshRaw * 2);
+  const severeRaw = Math.max(1350, Math.round(threshRaw * 1.5));
 
   lastZoneStats.clear();
 
@@ -1356,9 +1359,8 @@ function applyTrackersTo3D() {
       const diffRaw = Math.abs(signedDiffRaw);
       const diffPct = (diffRaw / 9000) * 100; // 佔全行程 90° (9000) 百分比
       const isOverCurrent = Number(valObj.current || 0) >= 40;
-      const isAngleAnomaly = !isAlternatingPreset && validRaws.length > 0 && (valObj.raw === 0 || diffRaw >= threshRaw);
-      const isAnomaly = isAngleAnomaly || (!isAlternatingPreset && isOverCurrent);
-      const isSevere = isAngleAnomaly && (valObj.raw === 0 || diffRaw >= severeRaw);
+      const isAnomaly = !isAlternatingPreset && validRaws.length > 0 && (valObj.raw === 0 || diffRaw >= threshRaw);
+      const isSevere = isAnomaly && (valObj.raw === 0 || diffRaw >= severeRaw);
       const isSelected = state.selectedTrackerKey === entry.key;
 
       if (isAnomaly) {
@@ -1453,7 +1455,7 @@ function updateSepvTelemetryUI() {
 
   const ts = rawTrackerSnapshot?.capturedAt || '--';
   if (capEl) capEl.textContent = state.trackerPreset === 'custom' ? '自訂套用中' : ts;
-  if (timeEl) timeEl.textContent = `${ts}（4 區 / ${trackerRegistry.size} 座）`;
+  if (timeEl) timeEl.textContent = `${ts}（6 區 / ${trackerRegistry.size} 座）`;
 
   let totalAnom = 0;
   const zoneMedTexts = [];
@@ -1472,7 +1474,7 @@ function updateSepvTelemetryUI() {
   if (windEl) {
     const ws = rawTrackerSnapshot?.windSpeedMs;
     const wsTxt = (ws !== null && ws !== undefined) ? `風速 ${ws} m/s` : '自動模式 (Code 81)';
-    const anTxt = totalAnom ? `｜⚠️ 分區異常 ${totalAnom} 座` : '｜✅ 四區皆正常';
+    const anTxt = totalAnom ? `｜⚠️ 分區異常 ${totalAnom} 座` : '｜✅ 六區皆正常';
     windEl.textContent = `${wsTxt}${anTxt}`;
   }
 
@@ -1496,11 +1498,11 @@ function updateSepvTelemetryUI() {
 
     const head = document.createElement('div');
     head.className = 'zone-card-head';
-    head.title = `點選飛往 ${z.name}（${z.label}）`;
+    head.title = `點選飛往 ${z.name}（${z.label} · ${z.slavesLabel}）`;
     head.innerHTML = `
       <div class="zone-card-title">
         <span class="zone-dot" style="background:${z.color}"></span>
-        <span>${z.name}（${z.label}）</span>
+        <span>${z.name}（${z.label} · ${z.slavesLabel}）</span>
       </div>
       <span class="zone-badge ${badgeCls}">${badgeTxt}</span>
     `;
@@ -1611,9 +1613,8 @@ function renderTrackerDetailPanel(trackerKey) {
   const zDiffDeg = zMedRaw ? (valObj.raw - zMedRaw) / 100 : 0;
   const zDiffPct = (Math.abs(zDiffDeg) / 90) * 100;
   const isOverCurrent = Number(valObj.current || 0) >= 40;
-  const isAngleAnom = zStat && Math.abs(zDiffDeg) >= state.anomalyThresholdDeg;
-  const isAnom = isAngleAnom || isOverCurrent;
-  const isSevere = isAngleAnom && Math.abs(zDiffDeg) >= Math.max(10, state.anomalyThresholdDeg * 2);
+  const isAnom = zStat && (valObj.raw === 0 || Math.abs(zDiffDeg) >= state.anomalyThresholdDeg);
+  const isSevere = isAnom && (valObj.raw === 0 || Math.abs(zDiffDeg) >= Math.max(13.5, state.anomalyThresholdDeg * 1.5));
   const statusCls = isSevere ? 'critical' : (isAnom ? 'warning' : 'healthy');
   const diffStr = `${zDiffDeg >= 0 ? '+' : ''}${zDiffDeg.toFixed(2)}° / ${zDiffPct.toFixed(1)}%`;
   const curWarnHtml = isOverCurrent
@@ -1776,17 +1777,11 @@ function parseAndApplyTrackerText(rawText) {
       return hit;
     }
 
-    // 3. 四大追日分區：Z1..Z4 / 第1區..第4區
-    const zoneMatch = keyUpper.match(/^(?:Z|ZONE|第)([1-4])區?$/);
+    // 3. 六大追日主控分區：M1..M6 / Z1..Z6 / 第1區..第6區
+    const zoneMatch = keyUpper.match(/^(?:M|Z|ZONE|第)([1-6])區?$/);
     if (zoneMatch) {
-      const zId = `Z${zoneMatch[1]}`;
-      trackerRegistry.forEach((en, k) => { if (en.zoneId === zId) { updates.set(k, norm); hit++; } });
-      return hit;
-    }
-
-    // 4. 主控：M1..M6
-    if (/^M[1-6]$/.test(keyUpper)) {
-      trackerRegistry.forEach((en, k) => { if (en.master === keyUpper) { updates.set(k, norm); hit++; } });
+      const mId = `M${zoneMatch[1]}`;
+      trackerRegistry.forEach((en, k) => { if (en.zoneId === mId || en.master === mId) { updates.set(k, norm); hit++; } });
       return hit;
     }
 
@@ -2424,7 +2419,7 @@ function bindUI() {
   const qaValue = document.getElementById('qa-value');
 
   // 補齊 20 排至快速範圍下拉選單
-  if (qaScope && qaScope.options.length <= 11) {
+  if (qaScope && qaScope.options.length <= 7) {
     for (let col = 1; col <= 20; col++) {
       const opt = document.createElement('option');
       opt.value = `COL${col}`;

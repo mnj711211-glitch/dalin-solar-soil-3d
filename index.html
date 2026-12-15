@@ -161,9 +161,9 @@
           <div class="slider-group" style="margin-bottom:8px;">
             <div class="slider-label">
               <span>⚠️ 分區異常門檻（全行程 90°）</span>
-              <strong id="val-anomaly-threshold">5.0%（±4.5°）</strong>
+              <strong id="val-anomaly-threshold">10.0%（±9.0°）</strong>
             </div>
-            <input type="range" id="slider-anomaly-threshold" min="1" max="20" step="0.5" value="5" />
+            <input type="range" id="slider-anomaly-threshold" min="1" max="25" step="0.5" value="10" />
           </div>
 
           <div id="tracker-zone-panel" class="zone-anomaly-panel"></div>
@@ -281,17 +281,13 @@
             <div class="qa-title">⚡ 快速指定範圍套用單一數值</div>
             <div class="qa-grid">
               <select id="qa-scope" class="form-control">
-                <option value="ALL">全場 154 座追日器</option>
-                <option value="Z1">第 1 區（1–9 排，56 座）</option>
-                <option value="Z2">第 2 區（10–15 排，55 座）</option>
-                <option value="Z3">第 3 區（16–18 排，27 座）</option>
-                <option value="Z4">第 4 區（19–20 排，16 座）</option>
-                <option value="M1">主控 M1（A-1～A-13，23 座）</option>
-                <option value="M2">主控 M2（B-1～B-13，24 座）</option>
-                <option value="M3">主控 M3（C-1～C-15，28 座）</option>
-                <option value="M4">主控 M4（D-1～D-15，27 座）</option>
-                <option value="M5">主控 M5（E-1～E-20，36 座）</option>
-                <option value="M6">主控 M6（F-1～F-8，16 座）</option>
+                <option value="ALL">全場 154 座追日器（6 區）</option>
+                <option value="M1">M1 區（第 1–5 排 · A1～A13，23 座）</option>
+                <option value="M2">M2 區（第 6–8 排 · B1～B13，24 座）</option>
+                <option value="M3">M3 區（第 9–11 排 · C1～C15，28 座）</option>
+                <option value="M4">M4 區（第 12–14 排 · D1～D15，27 座）</option>
+                <option value="M5">M5 區（第 15–18 排 · E1～E20，36 座）</option>
+                <option value="M6">M6 區（第 19–20 排 · F1～F8，16 座）</option>
               </select>
               <input type="text" id="qa-value" class="form-control" value="22530" placeholder="輸入如 22530 或 225.3" />
               <button class="btn btn-primary" id="btn-qa-apply">套用</button>
@@ -303,7 +299,7 @@
           <p class="modal-desc">
             支援以下任意格式直接貼上套用：<br/>
             1️⃣ 直接從 SEPV <code>trk_engineer.aspx</code> 複製整張 <code>PVControl1～PVControl15</code> 表格貼上<br/>
-            2️⃣ 逐行指定（支援分區、雲端序號、PNPG 從控、排號或主控）：<code>Z1=22530</code>、<code>Z4=21010</code>、<code>PV1-A=22530</code>、<code>A-1=13500</code>、<code>Col5=22530</code><br/>
+            2️⃣ 逐行指定（支援分區 M1～M6、雲端序號、PNPG 從控或排號）：<code>M1=20790</code>、<code>M6=20000</code>、<code>PV1-A=22530</code>、<code>A-1=13500</code>、<code>Col5=22530</code><br/>
             3️⃣ 單一數字（如 <code>22530</code>）一次套用全場 154 座，或貼上 <code>trackers.json</code> 格式
           </p>
           <textarea id="tracker-import-textarea" rows="10" spellcheck="false" placeholder="範例：直接貼上 SEPV trk_engineer.aspx 表格文字，或輸入：&#10;PV1-A=22530&#10;PV1-B=13500&#10;A-3=22470"></textarea>
