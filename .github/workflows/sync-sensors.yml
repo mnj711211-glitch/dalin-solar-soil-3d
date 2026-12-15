@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/sync-sensors.yml'
       - 'scripts/sync_sensors.js'
+      - 'scripts/sync_sepv.js'
 
 permissions:
   contents: write
@@ -53,16 +54,28 @@ jobs:
           CTRL_PRO_BASE_URL: 'https://agri.webduino.cc/VNyvRyXW'
         run: node scripts/sync_sensors.js
 
+      - name: 執行 SEPV 大林追日角度同步
+        env:
+          SEPV_USERNAME: ${{ secrets.SEPV_USERNAME }}
+          SEPV_PASSWORD: ${{ secrets.SEPV_PASSWORD }}
+          SEPV_HID: '2799'
+        run: |
+          if [ -n "$SEPV_USERNAME" ] && [ -n "$SEPV_PASSWORD" ]; then
+            node scripts/sync_sepv.js
+          else
+            echo "::notice::尚未設定 SEPV_USERNAME / SEPV_PASSWORD Secrets，暫略過 SEPV 追日同步。"
+          fi
+
       - name: 若數據有更新則自動提交回 main（觸發 GitHub Pages 更新）
         if: env.SKIP_SYNC != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/sensors.json
+          git add data/sensors.json data/trackers.json
           if git diff --cached --quiet; then
             echo "感測數值無變動，略過提交。"
           else
-            git commit -m "chore(data): 自動同步大林薯光案場最新感測數據"
+            git commit -m "chore(data): 自動同步大林薯光案場最新感測與追日角度數據"
             git pull --rebase origin main
             git push
           fi

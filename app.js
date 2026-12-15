@@ -29,6 +29,17 @@ const COLUMN_LAYOUT = [
   { col: 1,  strings: ['A1'], zStart: -13.8, zEnd: -4.5, crop: 'napier' }
 ];
 
+const TRACKER_ZONES = [
+  { id: 'Z1', name: '第 1 區', minCol: 1, maxCol: 9, label: '1–9 排', color: '#38bdf8' },
+  { id: 'Z2', name: '第 2 區', minCol: 10, maxCol: 15, label: '10–15 排', color: '#a78bfa' },
+  { id: 'Z3', name: '第 3 區', minCol: 16, maxCol: 18, label: '16–18 排', color: '#34d399' },
+  { id: 'Z4', name: '第 4 區', minCol: 19, maxCol: 20, label: '19–20 排', color: '#fbbf24' }
+];
+
+function getZoneForCol(col) {
+  return TRACKER_ZONES.find(z => col >= z.minCol && col <= z.maxCol) || TRACKER_ZONES[0];
+}
+
 const COL_SPACING = 4.9;
 const PANEL_WIDTH = 2.35;
 const TRACKER_GCR = PANEL_WIDTH / COL_SPACING; // 地面覆蓋率 ≈ 0.4796（用於 NREL 逆追蹤防遮蔭）
@@ -61,20 +72,31 @@ function getStationWorldPos(station) {
 // 2. 全域狀態管理
 // ============================================================
 let rawSnapshot = null;
+let trackerMapping = null;
+let rawTrackerSnapshot = null;
+let trackerValues = new Map(); // key: 'PV1-A' -> { raw, current, time }
 let state = {
   stations: [],
   environmentStations: [],
   selectedStationId: 'B2',
   selectedEnvId: null,
+  selectedTrackerKey: null,
   liveSyncAvailable: false,
+  sepvLiveSyncAvailable: false,
   metricMode: 'minMoisture', // minMoisture | avgMoisture | temp | ec
   criticalThreshold: 12,
   warningThreshold: 18,
   heatOpacity: 0.82,
-  solarDate: '2026-12-07',
-  sunHour: 9.75,
+  trackerSourceMode: 'sepv', // 'sepv' | 'solar'
+  angleScaleMode: 'abs100',  // 'abs100' (÷100 顯示 225.30°) | 'offset180' (顯示 朝西 45.30°)
+  trackerPreset: 'live',     // 'live' | 'vehA' | 'vehB' | 'clean' | 'flat' | 'custom'
+  anomalyThresholdPct: 5.0,  // 各追日分區異常判定門檻（佔全行程 90° 之百分比，5% = ±4.5°）
+  anomalyThresholdDeg: 4.5,  // 對應度數（anomalyThresholdPct / 100 * 90）
+  showTrackerAnomalyLabels: false,
+  solarDate: '2026-12-15',
+  sunHour: 15.08,
   backtracking: true,
-  panelOpacity: 0.62,
+  panelOpacity: 0.82,
   showControlGroup: false,
   showLabels: true,
   autoSun: false
@@ -83,6 +105,10 @@ let state = {
 // Three.js 物件參考
 let scene, camera, renderer, labelRenderer, controls, sunLight, hemiLight, sunSphere, sunArcLine, sunRayLine;
 let trackerPivots = [];
+let trackerRegistry = new Map(); // key: 'PV1-A' -> { meta, pivot, panelMesh, panelMat, worldPos, anomalyLabel }
+let lastZoneStats = new Map();   // key: 'Z1'..'Z4' -> { zone, count, medianRaw, minRaw, maxRaw, anomalies }
+let clickableTrackerMeshes = [];
+let panelBaseTexture = null;
 let panelMaterial = null;
 let heatmapCanvas, heatmapCtx, heatmapTexture, heatmapMesh;
 let stationVisuals = new Map();
@@ -304,6 +330,11 @@ function initScene() {
     const hits = raycaster.intersectObjects(clickableMeshes, false);
     if (hits.length > 0 && hits[0].object.userData.stationId) {
       selectStation(hits[0].object.userData.stationId, true);
+      return;
+    }
+    const panelHits = raycaster.intersectObjects(clickableTrackerMeshes, false);
+    if (panelHits.length > 0 && panelHits[0].object.userData.trackerKey) {
+      selectTracker(panelHits[0].object.userData.trackerKey, false);
     }
   });
 
@@ -416,9 +447,9 @@ function buildEnvironmentGround() {
 }
 
 function buildSolarTrackerArray() {
-  const panelTex = createSolarPanelTexture();
+  panelBaseTexture = createSolarPanelTexture();
   panelMaterial = new THREE.MeshStandardMaterial({
-    map: panelTex,
+    map: panelBaseTexture,
     roughness: 0.28,
     metalness: 0.35,
     transparent: true,
@@ -433,6 +464,16 @@ function buildSolarTrackerArray() {
 
   const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 2.5, 6);
   const postMatrices = [];
+
+  // 建立從控箱 ID (A1..F8) 快速索引表
+  const slaveById = new Map();
+  if (trackerMapping && Array.isArray(trackerMapping.slaves)) {
+    trackerMapping.slaves.forEach((sl) => slaveById.set(sl.id, sl));
+  }
+
+  trackerPivots = [];
+  trackerRegistry.clear();
+  clickableTrackerMeshes = [];
 
   COLUMN_LAYOUT.forEach((colDef) => {
     const x = colToX(colDef.col);
@@ -456,27 +497,85 @@ function buildSolarTrackerArray() {
       postMatrices.push(m);
     }
 
-    // 3. 追日轉軸群組（Torque tube + 多段光電模組）
-    const pivot = new THREE.Group();
-    pivot.position.set(x, 2.55, centerZ);
-
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, length, 6), tubeMat);
-    tube.rotation.x = Math.PI / 2;
-    pivot.add(tube);
-
+    // 3. 依各從控箱開啟通道（1 或 2 支）建立共 154 座獨立追日轉軸群組
     const segCount = colDef.strings.length;
-    const segLen = (length - (segCount - 1) * 0.7) / segCount;
-    for (let s = 0; s < segCount; s++) {
-      const localZ = -length / 2 + segLen / 2 + s * (segLen + 0.7);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.07, segLen), panelMaterial);
-      panel.position.set(0, 0.14, localZ);
-      panel.castShadow = true;
-      panel.receiveShadow = true;
-      pivot.add(panel);
-    }
+    const slaveGap = 0.75;
+    const segLen = (length - (segCount - 1) * slaveGap) / segCount;
 
-    scene.add(pivot);
-    trackerPivots.push(pivot);
+    for (let s = 0; s < segCount; s++) {
+      const slaveId = colDef.strings[s];
+      const slMeta = slaveById.get(slaveId);
+      const channels = slMeta?.channels?.length ? slMeta.channels : [`${slaveId}-1`];
+      const segStartZ = colDef.zStart + s * (segLen + slaveGap);
+
+      const chCount = channels.length;
+      const chGap = 0.42;
+      const subLen = (segLen - (chCount - 1) * chGap) / chCount;
+
+      for (let c = 0; c < chCount; c++) {
+        const chKey = channels[c]; // e.g. 'PV1-A'
+        const subCenterZ = segStartZ + subLen / 2 + c * (subLen + chGap);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(x, 2.55, subCenterZ);
+
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, subLen, 6), tubeMat);
+        tube.rotation.x = Math.PI / 2;
+        pivot.add(tube);
+
+        const mat = panelMaterial.clone();
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.07, subLen), mat);
+        panel.position.set(0, 0.14, 0);
+        panel.castShadow = true;
+        panel.receiveShadow = true;
+        panel.userData.trackerKey = chKey;
+        pivot.add(panel);
+
+        // 建立 3D 異常／選取浮動標籤（預設隱藏，異常或被選取時顯示）
+        const lblDiv = document.createElement('div');
+        lblDiv.className = 'label-3d tracker-label';
+        lblDiv.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectTracker(chKey, true);
+        });
+        const lblObj = new CSS2DObject(lblDiv);
+        lblObj.position.set(0, 2.2, 0);
+        lblObj.visible = false;
+        pivot.add(lblObj);
+
+        scene.add(pivot);
+        trackerPivots.push(pivot);
+        clickableTrackerMeshes.push(panel);
+
+        const [pvKey, chLetter] = chKey.split('-');
+        const zoneObj = getZoneForCol(colDef.col);
+        trackerRegistry.set(chKey, {
+          key: chKey,
+          pvKey: pvKey || '',
+          ch: chLetter || '',
+          slaveId,
+          pnpg: slMeta?.pnpg || slaveId,
+          master: slMeta?.master || '',
+          col: colDef.col,
+          zoneId: zoneObj.id,
+          zoneName: `${zoneObj.name} (${zoneObj.label})`,
+          slaveIdx: slMeta?.slaveIdx?.[c] ?? null,
+          uid: slMeta?.uid || '',
+          cleanDeg: slMeta?.cleanDeg ?? 180,
+          vehADeg: slMeta?.vehADeg ?? 180,
+          vehBDeg: slMeta?.vehBDeg ?? 180,
+          note: slMeta?.note || '',
+          channelOrder: c + 1,
+          channelTotal: chCount,
+          pivot,
+          panelMesh: panel,
+          panelMat: mat,
+          worldPos: new THREE.Vector3(x, 2.55, subCenterZ),
+          labelObj: lblObj,
+          labelDiv: lblDiv
+        });
+      }
+    }
 
     // 4. 排號地標（每排北側端點小牌）
     const numCanvas = document.createElement('canvas');
@@ -508,6 +607,50 @@ function buildSolarTrackerArray() {
   postMatrices.forEach((m, idx) => instPosts.setMatrixAt(idx, m));
   instPosts.castShadow = true;
   scene.add(instPosts);
+
+  // 北側四大追日分區地面標示牌（1-9 / 10-15 / 16-18 / 19-20）
+  TRACKER_ZONES.forEach((z) => {
+    const xLeft = colToX(z.maxCol) - 1.8;
+    const xRight = colToX(z.minCol) + 1.8;
+    const cx = (xLeft + xRight) / 2;
+    const spanW = Math.max(8, xRight - xLeft);
+    const colsInZone = COLUMN_LAYOUT.filter(c => c.col >= z.minCol && c.col <= z.maxCol);
+    const minZ = Math.min(...colsInZone.map(c => c.zStart)) - 5.8;
+
+    // 分區色帶線
+    const barMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(spanW, 0.45),
+      new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.78 })
+    );
+    barMesh.rotation.x = -Math.PI / 2;
+    barMesh.position.set(cx, 0.1, minZ + 1.3);
+    scene.add(barMesh);
+
+    const zc = document.createElement('canvas');
+    zc.width = 320;
+    zc.height = 64;
+    const zctx = zc.getContext('2d');
+    zctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    zctx.strokeStyle = z.color;
+    zctx.lineWidth = 3;
+    zctx.beginPath();
+    zctx.roundRect(4, 6, 312, 52, 14);
+    zctx.fill();
+    zctx.stroke();
+    zctx.fillStyle = z.color;
+    zctx.font = 'bold 26px "Microsoft JhengHei", sans-serif';
+    zctx.textAlign = 'center';
+    zctx.textBaseline = 'middle';
+    zctx.fillText(`${z.name}（${z.label}）`, 160, 33);
+
+    const labelPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.min(13.5, Math.max(9.2, spanW * 0.85)), 2.4),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(zc), transparent: true })
+    );
+    labelPlane.rotation.x = -Math.PI / 2;
+    labelPlane.position.set(cx, 0.11, minZ - 0.5);
+    scene.add(labelPlane);
+  });
 }
 
 function buildLandmarks() {
@@ -900,12 +1043,15 @@ function updateAllVisuals() {
   updateEnvHeaderAndLabels();
   redrawHeatmap();
   renderStationList();
-  if (state.selectedEnvId) {
+  if (state.selectedTrackerKey) {
+    renderTrackerDetailPanel(state.selectedTrackerKey);
+  } else if (state.selectedEnvId) {
     selectEnvStation(state.selectedEnvId, false);
   } else {
     renderDetailPanel();
   }
   updateLegendUI();
+  applyTrackersTo3D();
 }
 
 // ============================================================
@@ -1068,8 +1214,12 @@ function updateSunAndTrackers() {
   }
 
   // Three.js 右手定則繞 +Z 軸：rotation.z < 0 面板法線朝 +X（東/右）；rotation.z > 0 朝 -X（西/左）
-  const tiltRad = THREE.MathUtils.degToRad(-trackerDeg);
-  trackerPivots.forEach(p => { p.rotation.z = tiltRad; });
+  if (state.trackerSourceMode === 'solar') {
+    const tiltRad = THREE.MathUtils.degToRad(-trackerDeg);
+    trackerPivots.forEach(p => { p.rotation.z = tiltRad; });
+  } else {
+    applyTrackersTo3D();
+  }
 
   // 更新左側天文與追日讀數
   const timeStr = formatHour(state.sunHour);
@@ -1079,12 +1229,685 @@ function updateSunAndTrackers() {
       ? `朝東 ${trackerDeg.toFixed(1)}°`
       : `朝西 ${Math.abs(trackerDeg).toFixed(1)}°`;
   }
-  document.getElementById('val-sun-hour').textContent = `${timeStr}（${dirLabel}）`;
-  document.getElementById('val-sun-times').textContent = `${formatHour(sol.sunriseHour)} ～ ${formatHour(sol.sunsetHour)}`;
-  document.getElementById('val-sun-pos').textContent = isDay
-    ? `仰角 ${sol.elevDeg.toFixed(1)}° ｜ 方位 ${sol.azimDeg.toFixed(0)}°（${azimuthToCompass(sol.azimDeg)}）`
-    : `地平線下（${sol.elevDeg.toFixed(1)}°）`;
-  document.getElementById('val-tracker-mode').textContent = modeText;
+  const elSunHour = document.getElementById('val-sun-hour');
+  if (elSunHour) elSunHour.textContent = `${timeStr}（${dirLabel}）`;
+  const elSunTimes = document.getElementById('val-sun-times');
+  if (elSunTimes) elSunTimes.textContent = `${formatHour(sol.sunriseHour)} ～ ${formatHour(sol.sunsetHour)}`;
+  const elSunPos = document.getElementById('val-sun-pos');
+  if (elSunPos) {
+    elSunPos.textContent = isDay
+      ? `仰角 ${sol.elevDeg.toFixed(1)}° ｜ 方位 ${sol.azimDeg.toFixed(0)}°（${azimuthToCompass(sol.azimDeg)}）`
+      : `地平線下（${sol.elevDeg.toFixed(1)}°）`;
+  }
+  const elMode = document.getElementById('val-tracker-mode');
+  if (elMode) elMode.textContent = modeText;
+}
+
+// ============================================================
+// 7B. SEPV 154 座追日器角度換算、異常偵測、3D 套用與批次匯入解析
+// ============================================================
+function loadTrackersFromSnapshot(snapshot) {
+  trackerValues.clear();
+  if (!snapshot) return;
+  const ctrls = snapshot.controllers || {};
+  const flat = snapshot.trackers || {};
+
+  trackerRegistry.forEach((entry, key) => {
+    let raw = 0;
+    let current = 0;
+    let time = snapshot.capturedAt || '';
+    if (flat[key] !== undefined) {
+      const f = flat[key];
+      raw = typeof f === 'number' ? f : Number(f.raw || 0);
+      current = typeof f === 'object' ? Number(f.current || 0) : 0;
+      time = (typeof f === 'object' && f.time) ? f.time : time;
+    } else if (ctrls[entry.pvKey]) {
+      const cObj = ctrls[entry.pvKey];
+      raw = Number(cObj.angles?.[entry.ch] || 0);
+      current = Number(cObj.currents?.[entry.ch] || 0);
+      time = cObj.time || time;
+    }
+    trackerValues.set(key, { raw, current, time });
+  });
+}
+
+// 將現場原始值（如 22530、13500、18000）依 ÷100 換算為實際角度（180° = 水平 0°，>180° 朝西，<180° 朝東）
+function computeTrackerTilt(rawVal) {
+  const raw = Number(rawVal) || 0;
+  const deg100Abs = raw / 100;         // 22530 -> 225.30°, 13500 -> 135.00°
+  const deg180East = 180 - deg100Abs;  // 13500 -> +45.00°(東), 22530 -> -45.30°(西)
+  const appliedEastDeg = raw === 0 ? 0 : Math.max(-65, Math.min(65, deg180East));
+
+  const dirTxt = Math.abs(appliedEastDeg) < 0.05 ? '水平' : (appliedEastDeg > 0 ? '朝東' : '朝西');
+  const tiltAbsStr = Math.abs(appliedEastDeg).toFixed(2);
+  let shortLabel = `${deg100Abs.toFixed(2)}°`;
+  let detailLabel = `${deg100Abs.toFixed(2)}°（${dirTxt} ${tiltAbsStr}°）`;
+
+  if (state.angleScaleMode === 'offset180') {
+    shortLabel = Math.abs(appliedEastDeg) < 0.05 ? '水平 0°' : `${dirTxt}${Math.abs(appliedEastDeg).toFixed(1)}°`;
+    detailLabel = `${dirTxt} ${tiltAbsStr}°（${deg100Abs.toFixed(2)}°）`;
+  }
+
+  return { raw, deg100Abs, deg180East, appliedEastDeg, shortLabel, detailLabel };
+}
+
+// 將使用者輸入的數字（如 22530、225.3、135、或相對傾角 ±45）正規化為現場五位數原始值（×100）
+function normalizeInputToRaw(numVal) {
+  const n = Number(numVal);
+  if (!Number.isFinite(n)) return null;
+  if (Math.abs(n) >= 1000) return Math.round(n);
+  // 90 ~ 270 視為 ÷100 後的絕對角度（例如 225.3 -> 22530、135 -> 13500、180 -> 18000）
+  if (n >= 90 && n <= 270) return Math.round(n * 100);
+  // -65 ~ +65 視為相對 180° 水平面的傾角（正=朝西、負=朝東；0=18000）
+  return Math.round((180 + n) * 100);
+}
+
+function applyTrackersTo3D() {
+  if (!trackerRegistry.size) return;
+
+  // 若處於天文模擬模式，僅隱藏追日異常標籤與重置發光
+  if (state.trackerSourceMode === 'solar') {
+    trackerRegistry.forEach((entry) => {
+      const isSelected = state.selectedTrackerKey === entry.key;
+      entry.panelMat.emissive.setHex(isSelected ? 0x0284c7 : 0x000000);
+      entry.panelMat.emissiveIntensity = isSelected ? 0.65 : 0;
+      entry.labelObj.visible = isSelected && state.showLabels;
+      if (isSelected) {
+        entry.labelDiv.className = 'label-3d tracker-label selected-tracker';
+        entry.labelDiv.innerHTML = `<div class="l-title">☀️ ${entry.key} (${entry.pnpg})</div><div class="l-sub">天文模擬模式</div>`;
+      }
+    });
+    lastZoneStats.clear();
+    updateSepvTelemetryUI();
+    return;
+  }
+
+  // 依四大獨立追日分區（1-9 / 10-15 / 16-18 / 19-20）分別計算各區中位數與異常
+  const zoneBuckets = new Map();
+  TRACKER_ZONES.forEach((z) => zoneBuckets.set(z.id, []));
+  trackerRegistry.forEach((entry, key) => {
+    const v = trackerValues.get(key) || { raw: 0, current: 0, time: '' };
+    const list = zoneBuckets.get(entry.zoneId);
+    if (list) list.push({ entry, valObj: v });
+  });
+
+  // VEH-A / VEH-B / CLEAN 預設即為交錯姿態，不視為異常警示
+  const isAlternatingPreset = ['vehA', 'vehB', 'clean'].includes(state.trackerPreset);
+  const threshRaw = Math.round(state.anomalyThresholdDeg * 100);
+  const severeRaw = Math.max(1000, threshRaw * 2);
+
+  lastZoneStats.clear();
+
+  TRACKER_ZONES.forEach((z) => {
+    const items = zoneBuckets.get(z.id) || [];
+    const validRaws = items.map(it => it.valObj.raw).filter(r => Number.isFinite(r) && r > 0).sort((a, b) => a - b);
+    const medianRaw = validRaws.length ? validRaws[Math.floor(validRaws.length / 2)] : 0;
+    const minRaw = validRaws.length ? validRaws[0] : 0;
+    const maxRaw = validRaws.length ? validRaws[validRaws.length - 1] : 0;
+    const anomalies = [];
+
+    items.forEach(({ entry, valObj }) => {
+      const tilt = computeTrackerTilt(valObj.raw);
+      entry.pivot.rotation.z = THREE.MathUtils.degToRad(-tilt.appliedEastDeg);
+
+      const signedDiffRaw = valObj.raw - medianRaw;
+      const diffRaw = Math.abs(signedDiffRaw);
+      const diffPct = (diffRaw / 9000) * 100; // 佔全行程 90° (9000) 百分比
+      const isOverCurrent = Number(valObj.current || 0) >= 40;
+      const isAngleAnomaly = !isAlternatingPreset && validRaws.length > 0 && (valObj.raw === 0 || diffRaw >= threshRaw);
+      const isAnomaly = isAngleAnomaly || (!isAlternatingPreset && isOverCurrent);
+      const isSevere = isAngleAnomaly && (valObj.raw === 0 || diffRaw >= severeRaw);
+      const isSelected = state.selectedTrackerKey === entry.key;
+
+      if (isAnomaly) {
+        anomalies.push({ entry, valObj, tilt, diffRaw, signedDiffRaw, diffPct, isSevere, isOverCurrent });
+      }
+
+      // 視覺高亮：選取為青藍光、嚴重偏離為紅光、一般偏離／過流為橘光
+      if (isSelected) {
+        entry.panelMat.emissive.setHex(0x0ea5e9);
+        entry.panelMat.emissiveIntensity = 0.75;
+      } else if (isSevere) {
+        entry.panelMat.emissive.setHex(0xef4444);
+        entry.panelMat.emissiveIntensity = 0.78;
+      } else if (isAnomaly) {
+        entry.panelMat.emissive.setHex(0xea580c);
+        entry.panelMat.emissiveIntensity = 0.62;
+      } else {
+        entry.panelMat.emissive.setHex(0x000000);
+        entry.panelMat.emissiveIntensity = 0;
+      }
+
+      entry.panelMat.opacity = state.panelOpacity;
+      entry.panelMat.visible = state.panelOpacity > 0.01;
+
+      const showLbl = state.showLabels && (isSelected || (isAnomaly && state.showTrackerAnomalyLabels));
+      entry.labelObj.visible = showLbl;
+      if (showLbl) {
+        const cls = isSelected
+          ? 'selected-tracker'
+          : (isSevere ? 'severe-tracker' : '');
+        entry.labelDiv.className = `label-3d tracker-label ${cls}`;
+        const diffSign = signedDiffRaw >= 0 ? '+' : '-';
+        const curBadge = isOverCurrent ? ` ⚡I=${valObj.current}` : '';
+        entry.labelDiv.innerHTML = `
+          <div class="l-title">${isSevere ? '🚨' : (isAnomaly ? '⚠️' : '☀️')} 第${entry.col}排 ${entry.slaveId} · ${entry.key}</div>
+          <div class="l-val">${tilt.shortLabel}${curBadge}</div>
+          <div class="l-sub">${z.name} 偏${diffSign}${(diffRaw / 100).toFixed(1)}° (${diffPct.toFixed(1)}%)</div>
+        `;
+      }
+    });
+
+    anomalies.sort((a, b) => b.diffRaw - a.diffRaw);
+    lastZoneStats.set(z.id, {
+      zone: z,
+      count: items.length,
+      medianRaw,
+      minRaw,
+      maxRaw,
+      anomalies
+    });
+  });
+
+  updateSepvTelemetryUI();
+}
+
+function flyToTrackerZone(zoneId) {
+  const z = TRACKER_ZONES.find(item => item.id === zoneId);
+  if (!z) return;
+  const cx = (colToX(z.minCol) + colToX(z.maxCol)) / 2;
+  const span = Math.abs(colToX(z.minCol) - colToX(z.maxCol));
+  const dist = Math.max(36, span * 1.45 + 24);
+  flyCameraTo(new THREE.Vector3(cx + 6, dist * 0.78, dist * 0.82), new THREE.Vector3(cx, 1.5, 0));
+}
+
+function updateSepvTelemetryUI() {
+  const capEl = document.getElementById('tracker-captured-time');
+  const timeEl = document.getElementById('val-sepv-time');
+  const sumEl = document.getElementById('val-sepv-summary');
+  const windEl = document.getElementById('val-sepv-wind');
+  const badgeEl = document.getElementById('tracker-mode-badge');
+  const srcEl = document.getElementById('val-sepv-source');
+
+  const presetNames = {
+    live: 'SEPV 現場實測',
+    vehA: '工程 VEH-A (135°/225°)',
+    vehB: '工程 VEH-B (225°/135°)',
+    clean: '工程 CLEAN (190°/170°)',
+    flat: '全場水平 0°',
+    custom: '使用者自訂數值'
+  };
+
+  if (badgeEl) {
+    badgeEl.textContent = state.trackerSourceMode === 'solar'
+      ? '天文模擬'
+      : (presetNames[state.trackerPreset] || 'SEPV 實測');
+  }
+  if (srcEl) {
+    srcEl.textContent = state.trackerPreset === 'live'
+      ? 'SEPV 大林 (hid=2799)'
+      : (presetNames[state.trackerPreset] || '自訂數值');
+  }
+
+  const ts = rawTrackerSnapshot?.capturedAt || '--';
+  if (capEl) capEl.textContent = state.trackerPreset === 'custom' ? '自訂套用中' : ts;
+  if (timeEl) timeEl.textContent = `${ts}（4 區 / ${trackerRegistry.size} 座）`;
+
+  let totalAnom = 0;
+  const zoneMedTexts = [];
+  TRACKER_ZONES.forEach((z) => {
+    const st = lastZoneStats.get(z.id);
+    if (!st) return;
+    totalAnom += st.anomalies.length;
+    const t = computeTrackerTilt(st.medianRaw);
+    zoneMedTexts.push(`${z.id}:${t.shortLabel}`);
+  });
+
+  if (sumEl && zoneMedTexts.length) {
+    sumEl.textContent = zoneMedTexts.join(' · ');
+  }
+
+  if (windEl) {
+    const ws = rawTrackerSnapshot?.windSpeedMs;
+    const wsTxt = (ws !== null && ws !== undefined) ? `風速 ${ws} m/s` : '自動模式 (Code 81)';
+    const anTxt = totalAnom ? `｜⚠️ 分區異常 ${totalAnom} 座` : '｜✅ 四區皆正常';
+    windEl.textContent = `${wsTxt}${anTxt}`;
+  }
+
+  const panelEl = document.getElementById('tracker-zone-panel');
+  if (!panelEl) return;
+  panelEl.innerHTML = '';
+  if (state.trackerSourceMode !== 'sepv') return;
+
+  TRACKER_ZONES.forEach((z) => {
+    const st = lastZoneStats.get(z.id);
+    if (!st) return;
+    const medTilt = computeTrackerTilt(st.medianRaw);
+    const hasAnom = st.anomalies.length > 0;
+    const hasSevere = st.anomalies.some(a => a.isSevere);
+
+    const card = document.createElement('div');
+    card.className = `zone-card ${hasSevere ? 'has-severe' : (hasAnom ? 'has-anomaly' : '')}`;
+
+    const badgeCls = hasSevere ? 'severe' : (hasAnom ? 'warn' : 'ok');
+    const badgeTxt = hasAnom ? `⚠️ ${st.anomalies.length} 座異常` : '✅ 全區正常';
+
+    const head = document.createElement('div');
+    head.className = 'zone-card-head';
+    head.title = `點選飛往 ${z.name}（${z.label}）`;
+    head.innerHTML = `
+      <div class="zone-card-title">
+        <span class="zone-dot" style="background:${z.color}"></span>
+        <span>${z.name}（${z.label}）</span>
+      </div>
+      <span class="zone-badge ${badgeCls}">${badgeTxt}</span>
+    `;
+    head.addEventListener('click', () => flyToTrackerZone(z.id));
+    card.appendChild(head);
+
+    const meta = document.createElement('div');
+    meta.className = 'zone-card-meta';
+    meta.innerHTML = `<span>基準：<b>${medTilt.shortLabel}</b> (${st.medianRaw})</span><span>${st.count} 座</span>`;
+    card.appendChild(meta);
+
+    if (hasAnom) {
+      const chipsWrap = document.createElement('div');
+      chipsWrap.className = 'zone-anomaly-chips';
+      st.anomalies.forEach(({ entry, valObj, tilt, diffRaw, signedDiffRaw, diffPct, isSevere, isOverCurrent }) => {
+        const chip = document.createElement('button');
+        chip.className = `anomaly-chip ${isSevere ? 'severe-chip' : ''}`;
+        const sign = signedDiffRaw >= 0 ? '+' : '-';
+        const curFlag = isOverCurrent ? ` ⚡I=${valObj.current}` : '';
+        chip.textContent = `第${entry.col}排 ${entry.slaveId} (${entry.key}) ${tilt.shortLabel} [${sign}${(diffRaw / 100).toFixed(1)}° / ${diffPct.toFixed(1)}%]${curFlag}`;
+        chip.title = `飛往第 ${entry.col} 排 ${entry.slaveId}（${entry.key}），原始值 ${valObj.raw}，與 ${z.name} 基準 ${st.medianRaw} 相差 ${(diffRaw / 100).toFixed(2)}°（佔全行程 ${diffPct.toFixed(1)}%）`;
+        chip.addEventListener('click', () => selectTracker(entry.key, true));
+        chipsWrap.appendChild(chip);
+      });
+      card.appendChild(chipsWrap);
+    }
+
+    panelEl.appendChild(card);
+  });
+}
+
+function applyTrackerPreset(preset) {
+  state.trackerSourceMode = 'sepv';
+  state.trackerPreset = preset;
+
+  if (preset === 'live') {
+    loadTrackersFromSnapshot(rawTrackerSnapshot);
+  } else if (preset === 'flat') {
+    trackerRegistry.forEach((_, key) => {
+      const prev = trackerValues.get(key) || { current: 0, time: '' };
+      trackerValues.set(key, { ...prev, raw: 18000 });
+    });
+  } else if (preset === 'vehA' || preset === 'vehB' || preset === 'clean') {
+    trackerRegistry.forEach((entry, key) => {
+      const deg = preset === 'vehA' ? entry.vehADeg : (preset === 'vehB' ? entry.vehBDeg : entry.cleanDeg);
+      const prev = trackerValues.get(key) || { current: 0, time: '' };
+      trackerValues.set(key, { ...prev, raw: Math.round(deg * 100) });
+    });
+  }
+
+  syncTrackerModeButtons();
+  applyTrackersTo3D();
+  if (state.selectedTrackerKey) renderTrackerDetailPanel(state.selectedTrackerKey);
+}
+
+function setAngleScaleMode(mode, rerender = true) {
+  state.angleScaleMode = mode;
+  document.querySelectorAll('#angle-scale-mode .seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.scale === mode);
+  });
+  updateQuickApplyPreview();
+  if (rerender) {
+    applyTrackersTo3D();
+    if (state.selectedTrackerKey) renderTrackerDetailPanel(state.selectedTrackerKey);
+  }
+}
+
+function syncTrackerModeButtons() {
+  document.querySelectorAll('#tracker-source-mode .seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.source === state.trackerSourceMode);
+  });
+  document.getElementById('sepv-controls')?.classList.toggle('hidden', state.trackerSourceMode !== 'sepv');
+  document.getElementById('solar-sim-controls')?.classList.toggle('hidden', state.trackerSourceMode !== 'solar');
+  document.querySelectorAll('.preset-grid .btn-chip[data-preset]').forEach(b => {
+    b.classList.toggle('active-preset', b.dataset.preset === state.trackerPreset);
+  });
+}
+
+function selectTracker(trackerKey, shouldFly = false) {
+  const entry = trackerRegistry.get(trackerKey);
+  if (!entry) return;
+  state.selectedTrackerKey = trackerKey;
+  state.selectedStationId = null;
+  state.selectedEnvId = null;
+  renderStationList();
+  applyTrackersTo3D();
+  renderTrackerDetailPanel(trackerKey);
+
+  if (shouldFly) {
+    const p = entry.worldPos;
+    flyCameraTo(new THREE.Vector3(p.x + 10, 17, p.z + 17), new THREE.Vector3(p.x, 2.5, p.z));
+  }
+}
+
+function renderTrackerDetailPanel(trackerKey) {
+  const entry = trackerRegistry.get(trackerKey);
+  if (!entry) return;
+  const valObj = trackerValues.get(trackerKey) || { raw: 0, current: 0, time: '' };
+  const tilt = computeTrackerTilt(valObj.raw);
+
+  const panel = document.getElementById('detail-panel');
+  panel.classList.remove('collapsed');
+  document.getElementById('detail-title').textContent = `☀️ 第 ${entry.col} 排 ${entry.slaveId} ｜ ${entry.key}`;
+
+  const masterInfo = trackerMapping?.masters?.find(m => m.id === entry.master);
+  const zStat = lastZoneStats.get(entry.zoneId);
+  const zMedRaw = zStat?.medianRaw ?? 0;
+  const zDiffDeg = zMedRaw ? (valObj.raw - zMedRaw) / 100 : 0;
+  const zDiffPct = (Math.abs(zDiffDeg) / 90) * 100;
+  const isOverCurrent = Number(valObj.current || 0) >= 40;
+  const isAngleAnom = zStat && Math.abs(zDiffDeg) >= state.anomalyThresholdDeg;
+  const isAnom = isAngleAnom || isOverCurrent;
+  const isSevere = isAngleAnom && Math.abs(zDiffDeg) >= Math.max(10, state.anomalyThresholdDeg * 2);
+  const statusCls = isSevere ? 'critical' : (isAnom ? 'warning' : 'healthy');
+  const diffStr = `${zDiffDeg >= 0 ? '+' : ''}${zDiffDeg.toFixed(2)}° / ${zDiffPct.toFixed(1)}%`;
+  const curWarnHtml = isOverCurrent
+    ? `<br/>⚡ <b>高電流警示</b>：最大電流達 <b>${valObj.current}</b>（正常多為 0～25），建議檢查機構是否卡滯`
+    : '';
+
+  const noteHtml = entry.note
+    ? `<div class="advice-box warning" style="margin-bottom:8px;">🛠 <b>現場檢修紀錄</b>：${entry.note}</div>`
+    : '';
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="advice-box ${statusCls}">
+      ${isSevere ? '🚨' : (isAnom ? '⚠️' : '✅')} <b>第 ${entry.col} 排 ${entry.slaveId}</b>（${entry.key} · 從控 ${entry.pnpg} 第 ${entry.channelOrder}/${entry.channelTotal} 通道）<br/>
+      所屬分區：<b>${entry.zoneName}</b> ｜ 主控 <b>${entry.master}</b><br/>
+      目前套用：<b>${tilt.detailLabel}</b><br/>
+      本區基準：<b>${(zMedRaw / 100).toFixed(2)}°</b>（偏差 <b>${diffStr}</b>）${curWarnHtml}
+    </div>
+    ${noteHtml}
+    <div class="sensor-subcard">
+      <div class="sensor-subhead">
+        <strong>現場監控數值</strong>
+        <span class="ssid-tag">第 ${entry.col} 排 · ${entry.master} (${masterInfo?.addrRange || ''})</span>
+      </div>
+      <div class="sensor-time">最後更新：${valObj.time || rawTrackerSnapshot?.capturedAt || '--'}</div>
+      <div class="sensor-grid">
+        <div class="metric-box">
+          <span>現場原始值</span>
+          <strong style="color:#38bdf8">${valObj.raw}</strong>
+        </div>
+        <div class="metric-box">
+          <span>÷100 絕對角</span>
+          <strong style="color:#fde047">${tilt.deg100Abs.toFixed(2)}°</strong>
+        </div>
+        <div class="metric-box">
+          <span>相對水平傾角</span>
+          <strong style="color:#86efac">${Math.abs(tilt.deg180East) < 0.05 ? '水平 0°' : `${tilt.deg180East > 0 ? '東' : '西'}${Math.abs(tilt.deg180East).toFixed(1)}°`}</strong>
+        </div>
+      </div>
+      <div class="sensor-grid" style="margin-bottom:0">
+        <div class="metric-box">
+          <span>最大電流</span>
+          <strong>${valObj.current ?? 0}</strong>
+        </div>
+        <div class="metric-box">
+          <span>VEH-A / B</span>
+          <strong style="font-size:12px">${entry.vehADeg}° / ${entry.vehBDeg}°</strong>
+        </div>
+        <div class="metric-box">
+          <span>CLEAN</span>
+          <strong style="font-size:12px">${entry.cleanDeg}°</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="sensor-subcard">
+      <div class="sensor-subhead">
+        <strong>🎛 即時調整本座角度</strong>
+        <span class="ssid-tag">UID: ${entry.uid}</span>
+      </div>
+      <div class="tracker-detail-input-row">
+        <input type="text" id="single-tracker-raw" class="form-control" value="${valObj.raw}" placeholder="輸入如 22530 或 225.3" />
+        <button class="btn btn-primary" id="btn-apply-single-tracker">套用</button>
+      </div>
+      <div class="slider-group" style="margin-top:8px;margin-bottom:0">
+        <div class="slider-label">
+          <span>快速拉桿（13500 東45° ～ 22530 西45.3°）</span>
+          <strong id="single-slider-val">${valObj.raw}</strong>
+        </div>
+        <input type="range" id="single-tracker-slider" min="13000" max="23000" step="10" value="${Math.max(13000, Math.min(23000, valObj.raw))}" />
+      </div>
+    </div>
+
+    <button class="btn btn-water" id="btn-apply-same-col">📐 套用同排（第 ${entry.col} 排）皆為此數值</button>
+    <button class="btn btn-ghost" id="btn-tracker-back-live" style="width:100%;margin-top:6px;">↺ 還原全場 SEPV 現場實測數值</button>
+  `;
+
+  const rawInput = document.getElementById('single-tracker-raw');
+  const rawSlider = document.getElementById('single-tracker-slider');
+  const sliderVal = document.getElementById('single-slider-val');
+
+  const commitSingle = (valStr) => {
+    const normalized = normalizeInputToRaw(valStr);
+    if (normalized === null) {
+      showToast('❌ 請輸入有效數值（例如 22530 或 22.53）', true);
+      return;
+    }
+    state.trackerSourceMode = 'sepv';
+    state.trackerPreset = 'custom';
+    syncTrackerModeButtons();
+    const prev = trackerValues.get(trackerKey) || { current: 0, time: '自訂' };
+    trackerValues.set(trackerKey, { ...prev, raw: normalized, time: '手動調整' });
+    applyTrackersTo3D();
+    renderTrackerDetailPanel(trackerKey);
+  };
+
+  document.getElementById('btn-apply-single-tracker').addEventListener('click', () => commitSingle(rawInput.value));
+  rawInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitSingle(rawInput.value); });
+
+  rawSlider.addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    rawInput.value = String(v);
+    sliderVal.textContent = String(v);
+    state.trackerSourceMode = 'sepv';
+    state.trackerPreset = 'custom';
+    syncTrackerModeButtons();
+    const prev = trackerValues.get(trackerKey) || { current: 0, time: '自訂' };
+    trackerValues.set(trackerKey, { ...prev, raw: v, time: '手動調整' });
+    applyTrackersTo3D();
+  });
+
+  document.getElementById('btn-apply-same-col').addEventListener('click', () => {
+    const normalized = normalizeInputToRaw(rawInput.value);
+    if (normalized === null) return;
+    state.trackerSourceMode = 'sepv';
+    state.trackerPreset = 'custom';
+    syncTrackerModeButtons();
+    let count = 0;
+    trackerRegistry.forEach((en, k) => {
+      if (en.col === entry.col) {
+        const prev = trackerValues.get(k) || { current: 0, time: '' };
+        trackerValues.set(k, { ...prev, raw: normalized, time: '手動套用' });
+        count++;
+      }
+    });
+    applyTrackersTo3D();
+    renderTrackerDetailPanel(trackerKey);
+    showToast(`✅ 已將第 ${entry.col} 排共 ${count} 座套用為 ${normalized}`);
+  });
+
+  document.getElementById('btn-tracker-back-live').addEventListener('click', () => {
+    applyTrackerPreset('live');
+    showToast('✅ 已還原全場 SEPV 現場實測角度');
+  });
+}
+
+// 批次解析使用者貼上的 SEPV 工程頁面表格 / 單一數值 / 逐行指定 / JSON
+function parseAndApplyTrackerText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) throw new Error('請輸入或貼上數值');
+
+  const updates = new Map();
+  const chLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+
+  const setByScope = (token, rawNum) => {
+    const norm = normalizeInputToRaw(rawNum);
+    if (norm === null) return 0;
+    const keyUpper = token.trim().toUpperCase().replace(/\s+/g, '');
+    let hit = 0;
+
+    // 1. 精確通道：PV1-A / PV1_A / PVControl1-A
+    const pvChMatch = keyUpper.match(/^(?:PVCONTROL|PV)(\d+)[-_:]([A-L])$/);
+    if (pvChMatch) {
+      const k = `PV${Number(pvChMatch[1])}-${pvChMatch[2]}`;
+      if (trackerRegistry.has(k)) { updates.set(k, norm); return 1; }
+    }
+
+    // 2. 全場：ALL / 全場
+    if (keyUpper === 'ALL' || keyUpper === '全場') {
+      trackerRegistry.forEach((_, k) => { updates.set(k, norm); hit++; });
+      return hit;
+    }
+
+    // 3. 四大追日分區：Z1..Z4 / 第1區..第4區
+    const zoneMatch = keyUpper.match(/^(?:Z|ZONE|第)([1-4])區?$/);
+    if (zoneMatch) {
+      const zId = `Z${zoneMatch[1]}`;
+      trackerRegistry.forEach((en, k) => { if (en.zoneId === zId) { updates.set(k, norm); hit++; } });
+      return hit;
+    }
+
+    // 4. 主控：M1..M6
+    if (/^M[1-6]$/.test(keyUpper)) {
+      trackerRegistry.forEach((en, k) => { if (en.master === keyUpper) { updates.set(k, norm); hit++; } });
+      return hit;
+    }
+
+    // 4. 排號：COL1..COL20 / 第1排
+    const colMatch = keyUpper.match(/^(?:COL|C排|第)(\d+)排?$/);
+    if (colMatch) {
+      const colNum = Number(colMatch[1]);
+      trackerRegistry.forEach((en, k) => { if (en.col === colNum) { updates.set(k, norm); hit++; } });
+      return hit;
+    }
+
+    // 5. 控制器整組：PV1..PV15 / PVControl1..15
+    const pvOnlyMatch = keyUpper.match(/^(?:PVCONTROL|PV)(\d+)$/);
+    if (pvOnlyMatch) {
+      const pvKey = `PV${Number(pvOnlyMatch[1])}`;
+      trackerRegistry.forEach((en, k) => { if (en.pvKey === pvKey) { updates.set(k, norm); hit++; } });
+      return hit;
+    }
+
+    // 6. PNPG 從控：A-1 / A1 .. F-8 / F8
+    const slaveMatch = keyUpper.match(/^([A-F])-?(\d{1,2})$/);
+    if (slaveMatch) {
+      const sId = `${slaveMatch[1]}${Number(slaveMatch[2])}`;
+      trackerRegistry.forEach((en, k) => { if (en.slaveId === sId) { updates.set(k, norm); hit++; } });
+      return hit;
+    }
+
+    return 0;
+  };
+
+  // 格式 1：JSON
+  if (text.startsWith('{')) {
+    const obj = JSON.parse(text);
+    if (obj.controllers) {
+      Object.entries(obj.controllers).forEach(([pvKey, cObj]) => {
+        const angles = cObj?.angles || {};
+        chLetters.forEach(ch => {
+          const k = `${pvKey}-${ch}`;
+          if (trackerRegistry.has(k) && angles[ch] !== undefined) {
+            const norm = normalizeInputToRaw(angles[ch]);
+            if (norm !== null) updates.set(k, norm);
+          }
+        });
+      });
+    }
+    const flatObj = obj.trackers || (!obj.controllers ? obj : null);
+    if (flatObj && typeof flatObj === 'object') {
+      Object.entries(flatObj).forEach(([k, v]) => {
+        const val = typeof v === 'object' && v !== null ? v.raw : v;
+        setByScope(k, val);
+      });
+    }
+    if (!updates.size) throw new Error('JSON 中未找到可對應的追日器鍵值（如 PV1-A 或 A-1）');
+  } else if (/^-?\d+(?:\.\d+)?$/.test(text)) {
+    // 格式 2：單一數值（例如 22530 或 22.53）-> 全場 154 座套用
+    setByScope('ALL', Number(text));
+  } else {
+    // 格式 3：SEPV trk_engineer.aspx 貼上表格 OR 逐行 key=value
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      // 檢查是否為 SEPV 表格列（含 PVControl1..15 與多個欄位）
+      const ctrlMatch = line.match(/PVControl(\d+)/i);
+      if (ctrlMatch) {
+        const pvKey = `PV${Number(ctrlMatch[1])}`;
+        // 拆出此列在 PVControlN 之後的所有欄位
+        const afterCtrl = line.slice(ctrlMatch.index + ctrlMatch[0].length);
+        const tokens = afterCtrl.split(/[\t,\s]+/).filter(Boolean);
+        // 找到第一個 >= 1000 的角度數值（跳過 GS_Single, 01, 日期時間, GYear..Tracker_Error）
+        let startIdx = -1;
+        for (let i = 0; i < tokens.length; i++) {
+          if (/^\d{4,5}$/.test(tokens[i]) && Number(tokens[i]) >= 1000) {
+            startIdx = i;
+            break;
+          }
+        }
+        if (startIdx >= 0) {
+          for (let c = 0; c < 12 && (startIdx + c) < tokens.length; c++) {
+            const val = Number(tokens[startIdx + c]);
+            const k = `${pvKey}-${chLetters[c]}`;
+            if (Number.isFinite(val) && trackerRegistry.has(k)) {
+              updates.set(k, val);
+            }
+          }
+          continue;
+        }
+      }
+
+      // 檢查是否為 key=value / key:value / key,value / key value
+      const kv = line.match(/^([^\s=:,]+)\s*[=:,\t ]\s*(-?\d+(?:\.\d+)?)$/);
+      if (kv) {
+        setByScope(kv[1], Number(kv[2]));
+      }
+    }
+
+    if (!updates.size) {
+      throw new Error('未能辨識任何有效追日器數值，請確認格式（例如 22530、PV1-A=22530、A-1=13500 或 SEPV 工程頁面表格）');
+    }
+  }
+
+  state.trackerSourceMode = 'sepv';
+  state.trackerPreset = 'custom';
+  syncTrackerModeButtons();
+  updates.forEach((rawVal, key) => {
+    const prev = trackerValues.get(key) || { current: 0, time: '' };
+    trackerValues.set(key, { ...prev, raw: rawVal, time: '自訂套用' });
+  });
+  applyTrackersTo3D();
+  if (state.selectedTrackerKey) renderTrackerDetailPanel(state.selectedTrackerKey);
+  return updates.size;
+}
+
+function updateQuickApplyPreview() {
+  const inputEl = document.getElementById('qa-value');
+  const hintEl = document.getElementById('qa-preview-hint');
+  if (!inputEl || !hintEl) return;
+  const n = Number(inputEl.value.trim());
+  if (!Number.isFinite(n)) {
+    hintEl.textContent = '請輸入數字，例如 22530（原始值）或 225.3（÷100 角度，180° 為水平 0°）';
+    return;
+  }
+  const raw = normalizeInputToRaw(n);
+  const tilt = computeTrackerTilt(raw);
+  hintEl.textContent = `輸入 ${inputEl.value.trim()} → 原始值 ${raw} → ÷100 實際套用：${tilt.detailLabel}`;
 }
 
 // ============================================================
@@ -1248,9 +2071,11 @@ function flyCameraTo(pos, target) {
 
 function selectStation(stationId, shouldFly = false) {
   state.selectedEnvId = null;
+  state.selectedTrackerKey = null;
   state.selectedStationId = stationId;
   renderStationList();
   renderDetailPanel();
+  applyTrackersTo3D();
 
   if (shouldFly) {
     const station = state.stations.find(s => s.id === stationId);
@@ -1266,7 +2091,9 @@ function selectEnvStation(envId, shouldFly = false) {
   if (!envSt) return;
   state.selectedEnvId = envId;
   state.selectedStationId = null;
+  state.selectedTrackerKey = null;
   renderStationList();
+  applyTrackersTo3D();
 
   const panel = document.getElementById('detail-panel');
   panel.classList.remove('collapsed');
@@ -1351,29 +2178,57 @@ function showToast(message, isError = false) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
 }
 
-// 若部署於 GitHub Pages，直接從 raw.githubusercontent.com 讀取 main 最新 sensors.json，
+// 若部署於 GitHub Pages，直接從 raw.githubusercontent.com 讀取 main 最新 JSON，
 // 避免 GitHub Actions 用 GITHUB_TOKEN 推送時未觸發 Pages 重編譯而讀到舊快取
-function getRemoteSensorsUrl() {
+function getRemoteDataUrl(filename) {
   const host = window.location.hostname || '';
   if (host.endsWith('.github.io')) {
     const owner = host.replace(/\.github\.io$/, '');
     const repo = (window.location.pathname || '').split('/').filter(Boolean)[0];
     if (owner && repo) {
-      return `https://raw.githubusercontent.com/${owner}/${repo}/main/data/sensors.json?t=${Date.now()}`;
+      return `https://raw.githubusercontent.com/${owner}/${repo}/main/data/${filename}?t=${Date.now()}`;
     }
   }
-  return `./data/sensors.json?t=${Date.now()}`;
+  return `./data/${filename}?t=${Date.now()}`;
 }
 
-async function fetchLatestStaticSensors() {
-  const primaryUrl = getRemoteSensorsUrl();
+async function fetchLatestStaticJson(filename) {
+  const primaryUrl = getRemoteDataUrl(filename);
   try {
     const r = await fetch(primaryUrl, { cache: 'no-store' });
     if (r.ok) return await r.json();
   } catch {}
-  const fallback = await fetch(`./data/sensors.json?t=${Date.now()}`, { cache: 'no-store' });
-  if (!fallback.ok) throw new Error(`載入數據失敗 (HTTP ${fallback.status})`);
+  const fallback = await fetch(`./data/${filename}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!fallback.ok) throw new Error(`載入 ${filename} 失敗 (HTTP ${fallback.status})`);
   return await fallback.json();
+}
+
+async function fetchLatestStaticSensors() {
+  return fetchLatestStaticJson('sensors.json');
+}
+
+async function fetchLatestStaticTrackers() {
+  return fetchLatestStaticJson('trackers.json');
+}
+
+async function triggerSepvSyncOnly() {
+  if (state.sepvLiveSyncAvailable) {
+    const res = await fetch('/api/sync-trackers', { method: 'POST' });
+    const payload = await res.json();
+    if (!res.ok || !payload.ok || !payload.data) {
+      throw new Error(payload.error || `HTTP ${res.status}`);
+    }
+    rawTrackerSnapshot = payload.data;
+  } else {
+    rawTrackerSnapshot = await fetchLatestStaticTrackers();
+  }
+  state.trackerSourceMode = 'sepv';
+  state.trackerPreset = 'live';
+  loadTrackersFromSnapshot(rawTrackerSnapshot);
+  syncTrackerModeButtons();
+  applyTrackersTo3D();
+  if (state.selectedTrackerKey) renderTrackerDetailPanel(state.selectedTrackerKey);
+  return rawTrackerSnapshot;
 }
 
 async function triggerLiveSync() {
@@ -1385,28 +2240,45 @@ async function triggerLiveSync() {
 
   try {
     let freshSnapshot = null;
+    let freshTrackers = null;
     let modeLabel = '';
 
     if (state.liveSyncAvailable) {
-      // 本機 server.js 模式：直接即時登入 3 套 Webduino 系統抓最新資料
+      // 本機 server.js 模式：直接即時登入 3 套 Webduino 系統 + SEPV 追日監控抓最新資料
       const res = await fetch('/api/sync', { method: 'POST' });
       const payload = await res.json();
-      if (!res.ok || !payload.ok || !payload.data) {
+      if (!res.ok || !payload.ok) {
         throw new Error(payload.error || `HTTP ${res.status}`);
       }
-      freshSnapshot = payload.data;
+      if (payload.data) freshSnapshot = payload.data;
+      if (payload.trackers) freshTrackers = payload.trackers;
       const r = payload.report || {};
       const okCount = [r.agrikit?.ok, r.b1Pro?.ok, r.ctrlPro?.ok].filter(Boolean).length;
-      modeLabel = `已即時同步 ${okCount}/3 套系統（最新偵測：${freshSnapshot.capturedAt}）`;
+      const sepvTxt = r.sepv?.ok ? `｜SEPV 追日 ${r.sepv.count} 座 (${r.sepv.capturedAt})` : '';
+      modeLabel = `已即時同步 ${okCount}/3 樂農系統${sepvTxt}`;
     } else {
-      // GitHub Pages 靜態模式：直接讀取 main 分支最新的 sensors.json（免等 Pages 重建）
-      freshSnapshot = await fetchLatestStaticSensors();
-      modeLabel = `已重新載入最新雲端數據（偵測時間：${freshSnapshot.capturedAt}）`;
+      // GitHub Pages 靜態模式：直接讀取 main 分支最新的 sensors.json 與 trackers.json
+      const [sRes, tRes] = await Promise.allSettled([
+        fetchLatestStaticSensors(),
+        fetchLatestStaticTrackers()
+      ]);
+      if (sRes.status === 'fulfilled') freshSnapshot = sRes.value;
+      if (tRes.status === 'fulfilled') freshTrackers = tRes.value;
+      if (!freshSnapshot && !freshTrackers) throw new Error('無法載入雲端數據');
+      modeLabel = `已重新載入雲端數據（土濕：${freshSnapshot?.capturedAt || '--'} ｜ 追日：${freshTrackers?.capturedAt || '--'}）`;
     }
 
-    rawSnapshot = freshSnapshot;
-    state.stations = structuredClone(rawSnapshot.stations);
-    state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    if (freshSnapshot) {
+      rawSnapshot = freshSnapshot;
+      state.stations = structuredClone(rawSnapshot.stations);
+      state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    }
+    if (freshTrackers) {
+      rawTrackerSnapshot = freshTrackers;
+      state.trackerPreset = 'live';
+      loadTrackersFromSnapshot(rawTrackerSnapshot);
+      syncTrackerModeButtons();
+    }
     updateAllVisuals();
     showToast(`✅ ${modeLabel}`);
   } catch (err) {
@@ -1485,6 +2357,170 @@ function bindUI() {
     if (panelMaterial) {
       panelMaterial.opacity = state.panelOpacity;
       panelMaterial.visible = state.panelOpacity > 0.01;
+    }
+    trackerRegistry.forEach((entry) => {
+      entry.panelMat.opacity = state.panelOpacity;
+      entry.panelMat.visible = state.panelOpacity > 0.01;
+    });
+  });
+
+  // SEPV 追日來源模式切換（現場實測 vs 天文模擬）
+  document.querySelectorAll('#tracker-source-mode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.trackerSourceMode = btn.dataset.source;
+      if (state.trackerSourceMode === 'sepv') {
+        state.autoSun = false;
+        const autoEl = document.getElementById('toggle-auto-sun');
+        if (autoEl) autoEl.checked = false;
+      }
+      syncTrackerModeButtons();
+      updateSunAndTrackers();
+    });
+  });
+
+  // 角度顯示格式切換（÷100 絕對角 vs 相對傾角）
+  document.querySelectorAll('#angle-scale-mode .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setAngleScaleMode(btn.dataset.scale, true);
+    });
+  });
+
+  // 工程姿態快選（現場實測 / VEH-A / VEH-B / CLEAN / 水平 0°）
+  document.querySelectorAll('.preset-grid .btn-chip[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyTrackerPreset(btn.dataset.preset);
+      const labels = {
+        live: '已還原 SEPV 現場實測 154 座角度',
+        vehA: '已套用附件 VEH-A 交錯開道姿態（135° / 225°）',
+        vehB: '已套用附件 VEH-B 交錯開道姿態（225° / 135°）',
+        clean: '已套用附件 CLEAN 清洗姿態（190° / 170°）',
+        flat: '已套用全場水平停放（0°）'
+      };
+      showToast(`☀️ ${labels[btn.dataset.preset] || '已切換追日姿態'}`);
+    });
+  });
+
+  document.getElementById('slider-anomaly-threshold')?.addEventListener('input', (e) => {
+    state.anomalyThresholdPct = Number(e.target.value);
+    state.anomalyThresholdDeg = Number(((state.anomalyThresholdPct / 100) * 90).toFixed(2));
+    const valEl = document.getElementById('val-anomaly-threshold');
+    if (valEl) valEl.textContent = `${state.anomalyThresholdPct.toFixed(1)}%（±${state.anomalyThresholdDeg.toFixed(1)}°）`;
+    applyTrackersTo3D();
+    if (state.selectedTrackerKey) renderTrackerDetailPanel(state.selectedTrackerKey);
+  });
+
+  document.getElementById('toggle-tracker-anomaly-labels')?.addEventListener('change', (e) => {
+    state.showTrackerAnomalyLabels = e.target.checked;
+    applyTrackersTo3D();
+  });
+
+  // 追日角度數值套用彈窗
+  const trkModal = document.getElementById('tracker-modal');
+  const trkText = document.getElementById('tracker-import-textarea');
+  const trkMsg = document.getElementById('tracker-import-msg');
+  const qaScope = document.getElementById('qa-scope');
+  const qaValue = document.getElementById('qa-value');
+
+  // 補齊 20 排至快速範圍下拉選單
+  if (qaScope && qaScope.options.length <= 11) {
+    for (let col = 1; col <= 20; col++) {
+      const opt = document.createElement('option');
+      opt.value = `COL${col}`;
+      opt.textContent = `第 ${col} 排`;
+      qaScope.appendChild(opt);
+    }
+  }
+
+  const openTrackerModal = () => {
+    if (trkMsg) trkMsg.textContent = '';
+    updateQuickApplyPreview();
+    trkModal?.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-open-tracker-apply')?.addEventListener('click', openTrackerModal);
+  document.getElementById('btn-open-tracker-apply-side')?.addEventListener('click', openTrackerModal);
+  document.getElementById('btn-close-tracker-modal')?.addEventListener('click', () => trkModal?.classList.add('hidden'));
+  trkModal?.addEventListener('click', (e) => { if (e.target === trkModal) trkModal.classList.add('hidden'); });
+
+  qaValue?.addEventListener('input', updateQuickApplyPreview);
+  document.getElementById('btn-qa-apply')?.addEventListener('click', () => {
+    try {
+      const scope = qaScope.value;
+      const val = qaValue.value.trim();
+      const count = parseAndApplyTrackerText(`${scope}=${val}`);
+      const norm = normalizeInputToRaw(val);
+      const tilt = computeTrackerTilt(norm);
+      if (trkMsg) {
+        trkMsg.style.color = '#86efac';
+        trkMsg.textContent = `✅ 已套用 ${count} 座追日器 → 原始值 ${norm}（${tilt.detailLabel}）`;
+      }
+      showToast(`✅ 已套用 ${count} 座太陽能板為 ${tilt.detailLabel}`);
+    } catch (err) {
+      if (trkMsg) {
+        trkMsg.style.color = '#fca5a5';
+        trkMsg.textContent = `❌ 套用失敗：${err.message}`;
+      }
+    }
+  });
+
+  document.getElementById('btn-tracker-load-current')?.addEventListener('click', () => {
+    const lines = [];
+    trackerRegistry.forEach((en, key) => {
+      const v = trackerValues.get(key);
+      lines.push(`${key}=${v ? v.raw : 0}`);
+    });
+    if (trkText) trkText.value = lines.join('\n');
+    if (trkMsg) {
+      trkMsg.style.color = '#7dd3fc';
+      trkMsg.textContent = `📄 已載入目前 ${lines.length} 座追日器數值，可直接修改後按「立即套用到 3D 案場」。`;
+    }
+  });
+
+  document.getElementById('btn-tracker-reset-live')?.addEventListener('click', () => {
+    applyTrackerPreset('live');
+    if (trkMsg) {
+      trkMsg.style.color = '#86efac';
+      trkMsg.textContent = `✅ 已還原 SEPV 現場實測快照（${rawTrackerSnapshot?.capturedAt || '--'}）。`;
+    }
+    showToast('✅ 已還原 SEPV 現場實測角度');
+  });
+
+  document.getElementById('btn-tracker-sync-now')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    const orig = b.textContent;
+    b.disabled = true;
+    b.textContent = '⏳ 連線 SEPV 中...';
+    try {
+      const fresh = await triggerSepvSyncOnly();
+      if (trkMsg) {
+        trkMsg.style.color = '#86efac';
+        trkMsg.textContent = `✅ 已取得 SEPV 大林最新資料（${fresh.activeTrackerCount} 座，擷取時間 ${fresh.capturedAt}）！`;
+      }
+      showToast(`✅ SEPV 追日已同步：${fresh.activeTrackerCount} 座 (${fresh.capturedAt})`);
+    } catch (err) {
+      if (trkMsg) {
+        trkMsg.style.color = '#fca5a5';
+        trkMsg.textContent = `❌ SEPV 同步失敗：${err.message}`;
+      }
+    } finally {
+      b.disabled = false;
+      b.textContent = orig;
+    }
+  });
+
+  document.getElementById('btn-tracker-apply-batch')?.addEventListener('click', () => {
+    try {
+      const count = parseAndApplyTrackerText(trkText?.value || '');
+      if (trkMsg) {
+        trkMsg.style.color = '#86efac';
+        trkMsg.textContent = `✅ 成功解析並套用 ${count} 座太陽能板至 3D 案場！`;
+      }
+      showToast(`✅ 已更新 ${count} 座太陽能板角度`);
+    } catch (err) {
+      if (trkMsg) {
+        trkMsg.style.color = '#fca5a5';
+        trkMsg.textContent = `❌ ${err.message}`;
+      }
     }
   });
 
@@ -1632,16 +2668,33 @@ async function bootstrap() {
     if (capRes.ok) {
       const cap = await capRes.json();
       state.liveSyncAvailable = Boolean(cap.liveSync);
+      state.sepvLiveSyncAvailable = Boolean(cap.sepvLiveSync);
     }
   } catch {}
 
-  rawSnapshot = await fetchLatestStaticSensors();
-  state.stations = structuredClone(rawSnapshot.stations);
-  state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+  const [sensorData, mapRes, trackerRes] = await Promise.allSettled([
+    fetchLatestStaticSensors(),
+    fetch('./data/tracker_mapping.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+    fetchLatestStaticTrackers()
+  ]);
+
+  if (sensorData.status === 'fulfilled' && sensorData.value) {
+    rawSnapshot = sensorData.value;
+    state.stations = structuredClone(rawSnapshot.stations);
+    state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+  }
+  if (mapRes.status === 'fulfilled' && mapRes.value) {
+    trackerMapping = mapRes.value;
+  }
+  if (trackerRes.status === 'fulfilled' && trackerRes.value) {
+    rawTrackerSnapshot = trackerRes.value;
+  }
 
   initScene();
+  loadTrackersFromSnapshot(rawTrackerSnapshot);
   buildSensorObjects();
   bindUI();
+  syncTrackerModeButtons();
   updateAllVisuals();
   animate();
 
@@ -1649,13 +2702,25 @@ async function bootstrap() {
   if (!state.liveSyncAvailable) {
     setInterval(async () => {
       try {
-        const latest = await fetchLatestStaticSensors();
-        if (latest?.capturedAt && latest.capturedAt !== rawSnapshot?.capturedAt) {
-          rawSnapshot = latest;
+        const [latestSensors, latestTrackers] = await Promise.allSettled([
+          fetchLatestStaticSensors(),
+          fetchLatestStaticTrackers()
+        ]);
+        let changed = false;
+        if (latestSensors.status === 'fulfilled' && latestSensors.value?.capturedAt && latestSensors.value.capturedAt !== rawSnapshot?.capturedAt) {
+          rawSnapshot = latestSensors.value;
           state.stations = structuredClone(rawSnapshot.stations);
           state.environmentStations = structuredClone(rawSnapshot.environmentStations);
-          updateAllVisuals();
+          changed = true;
         }
+        if (latestTrackers.status === 'fulfilled' && latestTrackers.value?.capturedAt && latestTrackers.value.capturedAt !== rawTrackerSnapshot?.capturedAt) {
+          rawTrackerSnapshot = latestTrackers.value;
+          if (state.trackerPreset === 'live') {
+            loadTrackersFromSnapshot(rawTrackerSnapshot);
+          }
+          changed = true;
+        }
+        if (changed) updateAllVisuals();
       } catch {}
     }, 5 * 60 * 1000);
   }

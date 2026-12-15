@@ -27,8 +27,8 @@
       <div class="brand">
         <div class="brand-icon">☀️</div>
         <div>
-          <h1>大林薯光案場 3D 補水監控系統</h1>
-          <div class="subtitle">20 排追日 ｜ 實測：<span id="captured-time">--</span></div>
+          <h1>大林薯光案場 3D 追日與補水監控</h1>
+          <div class="subtitle">20 排 154 座追日 ｜ 土濕：<span id="captured-time">--</span> ｜ 追日：<span id="tracker-captured-time">--</span></div>
         </div>
       </div>
 
@@ -58,7 +58,8 @@
         <button class="btn btn-ghost" id="btn-top-view" title="一鍵回到正上方平面俯視圖">⬆️ 上視圖</button>
         <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
         <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
-        <button class="btn btn-primary" id="btn-sync-live" title="即時連線樂農主系統與兩台小主機 Pro 同步最新數據">🔄 同步最新數據</button>
+        <button class="btn btn-ghost" id="btn-open-tracker-apply" title="貼上 SEPV 監控表格或直接輸入現場數值套用到 3D 太陽能板">📐 套用追日數值</button>
+        <button class="btn btn-primary" id="btn-sync-live" title="即時連線樂農主系統、小主機 Pro 與 SEPV 追日監控同步最新數據">🔄 同步最新數據</button>
       </div>
     </header>
 
@@ -121,40 +122,96 @@
 
       <section class="panel-block">
         <div class="block-header">
-          <h2>☀️ 真實天文追日與視角</h2>
-          <span class="badge">23.61°N 120.46°E</span>
+          <h2>☀️ 追日陣列控制（154 座）</h2>
+          <span class="badge" id="tracker-mode-badge">SEPV 實測</span>
         </div>
 
-        <div class="date-row">
-          <label for="input-solar-date">📅 日照日期</label>
-          <input type="date" id="input-solar-date" value="2026-12-07" />
+        <div class="segmented" id="tracker-source-mode">
+          <button class="seg-btn active" data-source="sepv" title="依 SEPV 監控系統與附件對照表，獨立驅動全場 154 座太陽能板角度">📡 SEPV 現場實測</button>
+          <button class="seg-btn" data-source="solar" title="以大林真實經緯度進行 NOAA / NREL 天文追日模擬">🧭 天文模擬追日</button>
         </div>
 
-        <div class="solar-telemetry" id="solar-telemetry">
-          <div>日出／日落：<strong id="val-sun-times">--</strong></div>
-          <div>太陽位置：<strong id="val-sun-pos">--</strong></div>
-          <div>追日狀態：<strong id="val-tracker-mode">--</strong></div>
-        </div>
-
-        <div class="slider-group">
-          <div class="slider-label">
-            <span>🕒 當地時間（UTC+8）</span>
-            <strong id="val-sun-hour">09:45（朝東 40°）</strong>
+        <!-- SEPV 現場實測與自訂數值控制區 -->
+        <div id="sepv-controls">
+          <div class="solar-telemetry" id="sepv-telemetry">
+            <div>監控來源：<strong id="val-sepv-source">SEPV 大林 (hid=2799)</strong></div>
+            <div>擷取時間：<strong id="val-sepv-time">--</strong></div>
+            <div>代表角度：<strong id="val-sepv-summary">--</strong></div>
+            <div>風速／狀態：<strong id="val-sepv-wind">--</strong></div>
           </div>
-          <input type="range" id="slider-sun-hour" min="5" max="19.5" step="0.1" value="9.75" />
+
+          <div class="scale-row">
+            <span class="scale-title">角度顯示格式（一律依 原始值 ÷ 100 ｜ 180° = 水平 0°）</span>
+            <div class="segmented compact-seg" id="angle-scale-mode">
+              <button class="seg-btn active" data-scale="abs100" title="以 ÷100 絕對角度顯示（如 22530 = 225.30°、13500 = 135.00°）">÷100 絕對角 (225.3°)</button>
+              <button class="seg-btn" data-scale="offset180" title="以相對 180° 水平面之東西傾角顯示（如 22530 = 西45.3°、13500 = 東45.0°）">相對傾角 (西45.3°)</button>
+            </div>
+          </div>
+
+          <div class="preset-label">現場工程姿態（依附件邏輯）</div>
+          <div class="preset-grid">
+            <button class="btn btn-chip active-preset" data-preset="live" title="還原 SEPV 現場實測 154 座數值">📡 現場實測</button>
+            <button class="btn btn-chip" data-preset="vehA" title="依附件各座 VEH-A 角度（135° / 225° 交錯開道）">🚜 VEH-A</button>
+            <button class="btn btn-chip" data-preset="vehB" title="依附件各座 VEH-B 角度（225° / 135° 交錯開道）">🚜 VEH-B</button>
+            <button class="btn btn-chip" data-preset="clean" title="依附件各座 CLEAN 清洗角度（190° / 170°）">🧹 CLEAN</button>
+            <button class="btn btn-chip" data-preset="flat" title="全場 154 座水平停放 (18000 / 0°)">➖ 水平 0°</button>
+            <button class="btn btn-chip accent-chip" id="btn-open-tracker-apply-side" title="手動輸入或貼上 SEPV 數據套用">📐 套用數值</button>
+          </div>
+
+          <div class="slider-group" style="margin-bottom:8px;">
+            <div class="slider-label">
+              <span>⚠️ 分區異常門檻（全行程 90°）</span>
+              <strong id="val-anomaly-threshold">5.0%（±4.5°）</strong>
+            </div>
+            <input type="range" id="slider-anomaly-threshold" min="1" max="20" step="0.5" value="5" />
+          </div>
+
+          <div id="tracker-zone-panel" class="zone-anomaly-panel"></div>
+
+          <label class="toggle-row compact-toggle" style="margin-bottom:6px">
+            <input type="checkbox" id="toggle-tracker-anomaly-labels" />
+            <span>3D 浮動顯示全部異常座標籤（預設僅面板紅橘高亮）</span>
+          </label>
         </div>
 
-        <label class="toggle-row compact-toggle" style="margin-bottom:8px">
-          <input type="checkbox" id="toggle-backtracking" checked />
-          <span>啟用逆追蹤防遮蔭（Backtracking）</span>
-        </label>
+        <!-- NOAA 天文模擬控制區 -->
+        <div id="solar-sim-controls" class="hidden">
+          <div class="date-row">
+            <label for="input-solar-date">📅 日照日期</label>
+            <input type="date" id="input-solar-date" value="2026-12-15" />
+          </div>
 
-        <div class="slider-group">
+          <div class="solar-telemetry" id="solar-telemetry">
+            <div>日出／日落：<strong id="val-sun-times">--</strong></div>
+            <div>太陽位置：<strong id="val-sun-pos">--</strong></div>
+            <div>追日狀態：<strong id="val-tracker-mode">--</strong></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>🕒 當地時間（UTC+8）</span>
+              <strong id="val-sun-hour">15:05（朝西 45°）</strong>
+            </div>
+            <input type="range" id="slider-sun-hour" min="5" max="19.5" step="0.1" value="15.08" />
+          </div>
+
+          <label class="toggle-row compact-toggle" style="margin-bottom:8px">
+            <input type="checkbox" id="toggle-backtracking" checked />
+            <span>啟用逆追蹤防遮蔭（Backtracking）</span>
+          </label>
+
+          <label class="toggle-row compact-toggle" style="margin-bottom:8px">
+            <input type="checkbox" id="toggle-auto-sun" />
+            <span>自動演示一日真實追日軌跡</span>
+          </label>
+        </div>
+
+        <div class="slider-group" style="margin-top:8px">
           <div class="slider-label">
             <span>🪟 光電板透明度（透視下方土壤）</span>
-            <strong id="val-panel-opacity">62%</strong>
+            <strong id="val-panel-opacity">82%</strong>
           </div>
-          <input type="range" id="slider-panel-opacity" min="0" max="100" step="5" value="62" />
+          <input type="range" id="slider-panel-opacity" min="0" max="100" step="5" value="82" />
         </div>
 
         <div class="camera-grid">
@@ -168,12 +225,8 @@
           <input type="checkbox" id="toggle-labels" checked />
           <span>顯示 3D 浮動數值標籤</span>
         </label>
-        <label class="toggle-row compact-toggle">
-          <input type="checkbox" id="toggle-auto-sun" />
-          <span>自動演示一日真實追日軌跡</span>
-        </label>
 
-        <button class="btn btn-ghost" id="btn-import" style="width:100%;margin-top:10px;" title="手動貼上或匯入 JSON 數據">📋 手動匯入 / 檢視 JSON</button>
+        <button class="btn btn-ghost" id="btn-import" style="width:100%;margin-top:10px;" title="手動貼上或匯入土壤感測 JSON 數據">📋 手動匯入 / 檢視土壤 JSON</button>
       </section>
     </aside>
 
@@ -200,7 +253,7 @@
           <span>35%+ 充沛</span>
         </div>
       </div>
-      <div class="legend-hint">操作：左鍵旋轉 ｜ 右鍵平移 ｜ 滾輪縮放 ｜ 點選 3D 站點檢視雙感測器明細</div>
+      <div class="legend-hint">操作：左鍵旋轉 ｜ 右鍵平移 ｜ 滾輪縮放 ｜ 點選 3D 太陽能板可檢視與調整單座角度 ｜ 點選感測站檢視土濕</div>
     </footer>
 
     <!-- 參考圖片彈窗 -->
@@ -212,6 +265,57 @@
         </div>
         <div class="modal-body image-modal-body">
           <img id="image-modal-img" src="" alt="案場參考圖" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 追日角度數值套用彈窗 -->
+    <div class="modal-backdrop hidden" id="tracker-modal">
+      <div class="modal-card modal-tracker">
+        <div class="modal-header">
+          <h3>📐 套用案場太陽能板角度數值（大林 154 座）</h3>
+          <button class="icon-close" id="btn-close-tracker-modal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="quick-apply-card">
+            <div class="qa-title">⚡ 快速指定範圍套用單一數值</div>
+            <div class="qa-grid">
+              <select id="qa-scope" class="form-control">
+                <option value="ALL">全場 154 座追日器</option>
+                <option value="Z1">第 1 區（1–9 排，56 座）</option>
+                <option value="Z2">第 2 區（10–15 排，55 座）</option>
+                <option value="Z3">第 3 區（16–18 排，27 座）</option>
+                <option value="Z4">第 4 區（19–20 排，16 座）</option>
+                <option value="M1">主控 M1（A-1～A-13，23 座）</option>
+                <option value="M2">主控 M2（B-1～B-13，24 座）</option>
+                <option value="M3">主控 M3（C-1～C-15，28 座）</option>
+                <option value="M4">主控 M4（D-1～D-15，27 座）</option>
+                <option value="M5">主控 M5（E-1～E-20，36 座）</option>
+                <option value="M6">主控 M6（F-1～F-8，16 座）</option>
+              </select>
+              <input type="text" id="qa-value" class="form-control" value="22530" placeholder="輸入如 22530 或 225.3" />
+              <button class="btn btn-primary" id="btn-qa-apply">套用</button>
+            </div>
+            <div class="qa-hint" id="qa-preview-hint">輸入 22530 或 225.3 → 依 ÷100 換算為 225.30°（朝西 45.30°；180° 為水平 0°）</div>
+          </div>
+
+          <div class="qa-title" style="margin-top:12px;">📋 批次貼上 SEPV 工程頁面表格 / 自訂逐座數值 / JSON</div>
+          <p class="modal-desc">
+            支援以下任意格式直接貼上套用：<br/>
+            1️⃣ 直接從 SEPV <code>trk_engineer.aspx</code> 複製整張 <code>PVControl1～PVControl15</code> 表格貼上<br/>
+            2️⃣ 逐行指定（支援分區、雲端序號、PNPG 從控、排號或主控）：<code>Z1=22530</code>、<code>Z4=21010</code>、<code>PV1-A=22530</code>、<code>A-1=13500</code>、<code>Col5=22530</code><br/>
+            3️⃣ 單一數字（如 <code>22530</code>）一次套用全場 154 座，或貼上 <code>trackers.json</code> 格式
+          </p>
+          <textarea id="tracker-import-textarea" rows="10" spellcheck="false" placeholder="範例：直接貼上 SEPV trk_engineer.aspx 表格文字，或輸入：&#10;PV1-A=22530&#10;PV1-B=13500&#10;A-3=22470"></textarea>
+          <div class="modal-actions">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-ghost" id="btn-tracker-reset-live">↺ 還原 SEPV 現場實測</button>
+              <button class="btn btn-ghost" id="btn-tracker-load-current">📄 載入目前 154 座清單</button>
+              <button class="btn btn-ghost" id="btn-tracker-sync-now">🔄 即時連線 SEPV 抓最新</button>
+            </div>
+            <button class="btn btn-primary" id="btn-tracker-apply-batch">✅ 立即套用到 3D 案場</button>
+          </div>
+          <div id="tracker-import-msg" class="import-msg"></div>
         </div>
       </div>
     </div>

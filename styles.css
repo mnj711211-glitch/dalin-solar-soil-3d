@@ -842,3 +842,315 @@ input[type="range"] {
   .sidebar { width: 240px; }
   .legend-bar { min-width: 300px; }
 }
+
+/* SEPV 154 座追日控制與異常清單 */
+.hidden {
+  display: none !important;
+}
+
+.scale-row {
+  margin-bottom: 8px;
+}
+
+.scale-title, .preset-label {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.compact-seg {
+  margin-bottom: 4px;
+}
+
+.compact-seg .seg-btn {
+  padding: 5px 4px;
+  font-size: 11px;
+}
+
+.dir-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.dir-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(30, 41, 59, 0.7);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.mini-pill.active {
+  background: rgba(14, 165, 233, 0.28);
+  border-color: var(--accent);
+  color: #e0f2fe;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.btn-chip.active-preset {
+  border-color: var(--accent);
+  background: rgba(14, 165, 233, 0.25);
+  color: #e0f2fe;
+}
+
+.accent-chip {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(2, 132, 199, 0.28);
+  color: #bae6fd;
+}
+
+.accent-chip:hover {
+  background: rgba(14, 165, 233, 0.42);
+}
+
+.anomaly-box {
+  background: rgba(124, 45, 18, 0.32);
+  border: 1px solid rgba(249, 115, 22, 0.55);
+  border-radius: 9px;
+  padding: 7px 8px;
+  margin-bottom: 8px;
+}
+
+.anomaly-head {
+  font-size: 11px;
+  color: #fed7aa;
+  margin-bottom: 5px;
+}
+
+.anomaly-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.anomaly-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  background: rgba(234, 88, 12, 0.25);
+  color: #ffedd5;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: Consolas, monospace;
+}
+
+.anomaly-chip:hover {
+  background: rgba(234, 88, 12, 0.5);
+}
+
+/* 3D 追日器異常標籤 */
+.label-3d.tracker-label {
+  border-color: #f97316;
+  background: rgba(124, 45, 18, 0.92);
+  min-width: 74px;
+  padding: 3px 7px;
+}
+
+.label-3d.tracker-label.selected-tracker {
+  border-color: #38bdf8;
+  background: rgba(12, 74, 110, 0.95);
+}
+
+/* 追日套用彈窗 */
+.modal-tracker {
+  width: min(720px, 95vw);
+}
+
+.quick-apply-card {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.qa-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e0f2fe;
+  margin-bottom: 7px;
+}
+
+.qa-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.form-control {
+  background: #0b1220;
+  color: #f1f5f9;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-family: inherit;
+  width: 100%;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.qa-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+#tracker-import-textarea {
+  width: 100%;
+  background: #0b1220;
+  color: #e2e8f0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  resize: vertical;
+}
+
+.modal-desc code {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 4px;
+  padding: 0 4px;
+  color: #7dd3fc;
+  font-family: Consolas, monospace;
+  font-size: 11px;
+}
+
+.tracker-detail-input-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* 四大追日分區異常診斷卡片 */
+.zone-anomaly-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.zone-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 9px;
+  padding: 6px 8px;
+}
+
+.zone-card.has-anomaly {
+  border-color: rgba(249, 115, 22, 0.5);
+  background: rgba(67, 20, 7, 0.28);
+}
+
+.zone-card.has-severe {
+  border-color: rgba(239, 68, 68, 0.65);
+  background: rgba(69, 10, 10, 0.34);
+}
+
+.zone-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.zone-card-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.zone-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.zone-card-meta {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.zone-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.zone-badge.ok {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.zone-badge.warn {
+  background: rgba(249, 115, 22, 0.24);
+  color: #fed7aa;
+}
+
+.zone-badge.severe {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fecaca;
+}
+
+.zone-anomaly-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 118px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.anomaly-chip.severe-chip {
+  border-color: rgba(239, 68, 68, 0.8);
+  background: rgba(220, 38, 38, 0.35);
+  color: #fee2e2;
+}
+
+.anomaly-chip.severe-chip:hover {
+  background: rgba(220, 38, 38, 0.6);
+}
+
+.label-3d.tracker-label.severe-tracker {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.94);
+  animation: pulseBorder 1.5s infinite;
+}
