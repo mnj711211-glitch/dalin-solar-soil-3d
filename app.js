@@ -101,6 +101,7 @@ let state = {
   sunHour: 15.08,
   backtracking: true,
   panelOpacity: 0.82,
+  showSoilSensors: true,
   showControlGroup: false,
   showLabels: true,
   autoSun: false
@@ -335,10 +336,12 @@ function initScene() {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(clickableMeshes, false);
-    if (hits.length > 0 && hits[0].object.userData.stationId) {
-      selectStation(hits[0].object.userData.stationId, true);
-      return;
+    if (state.showSoilSensors) {
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.stationId) {
+        selectStation(hits[0].object.userData.stationId, true);
+        return;
+      }
     }
     const panelHits = raycaster.intersectObjects(clickableTrackerMeshes, false);
     if (panelHits.length > 0 && panelHits[0].object.userData.trackerKey) {
@@ -807,107 +810,121 @@ function buildSolarTrackerArray() {
   trackerRegistry.clear();
   clickableTrackerMeshes = [];
 
+  // 全場 154 座單支追日器皆採統一實體長度（2 片模組，與 A1 相同尺寸）
+  const UNIT_TRACKER_LEN = 4.78;
+  const CH_GAP = 0.42;
+  const SLAVE_GAP = 0.72;
+
   COLUMN_LAYOUT.forEach((colDef) => {
     const x = colToX(colDef.col);
-    const length = colDef.zEnd - colDef.zStart;
-    const centerZ = (colDef.zStart + colDef.zEnd) / 2;
+    const segCount = colDef.strings.length;
 
-    // 1. 下方作物綠帶（狼尾草 vs 樹薯）
+    // 計算該排全部 154 座中對應從控箱之真實總長度（1 通道從控如 A3/A6/A13/B4/B13/C5/C15/D5/D10/D15/E5/E10/E15/E20 只佔 1 座長度）
+    let cursorZ = colDef.zStart;
+    const placements = [];
+    for (let s = 0; s < segCount; s++) {
+      const slaveId = colDef.strings[s];
+      const slMeta = slaveById.get(slaveId);
+      const channels = slMeta?.channels?.length ? slMeta.channels : [`${slaveId}-1`];
+      const chCount = channels.length;
+
+      for (let c = 0; c < chCount; c++) {
+        const subCenterZ = cursorZ + UNIT_TRACKER_LEN / 2;
+        placements.push({
+          slaveId,
+          slMeta,
+          chKey: channels[c],
+          chIndex: c,
+          chCount,
+          subCenterZ
+        });
+        cursorZ += UNIT_TRACKER_LEN;
+        if (c < chCount - 1) cursorZ += CH_GAP;
+      }
+      if (s < segCount - 1) cursorZ += SLAVE_GAP;
+    }
+
+    const actualLength = Math.max(UNIT_TRACKER_LEN, cursorZ - colDef.zStart);
+    const centerZ = colDef.zStart + actualLength / 2;
+
+    // 1. 下方作物綠帶（對齊該排實際模組起訖長度）
     const cropStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.55, length * 0.97),
+      new THREE.BoxGeometry(2.6, 0.55, actualLength * 0.98),
       colDef.crop === 'napier' ? napierMat : cassavaMat
     );
     cropStrip.position.set(x, 0.26, centerZ);
     cropStrip.receiveShadow = true;
     scene.add(cropStrip);
 
-    // 2. 立柱（每 9m 一根）
-    const postCount = Math.max(2, Math.ceil(length / 9) + 1);
+    // 2. 立柱（依實際長度配置，每座中心及端點穩固支撐）
+    const postCount = Math.max(2, Math.ceil(actualLength / 9) + 1);
     for (let i = 0; i < postCount; i++) {
-      const pz = colDef.zStart + (length * i) / (postCount - 1);
+      const pz = colDef.zStart + (actualLength * i) / (postCount - 1);
       const m = new THREE.Matrix4().makeTranslation(x, 1.25, pz);
       postMatrices.push(m);
     }
 
-    // 3. 依各從控箱開啟通道（1 或 2 支）建立共 154 座獨立追日轉軸群組
-    const segCount = colDef.strings.length;
-    const slaveGap = 0.75;
-    const segLen = (length - (segCount - 1) * slaveGap) / segCount;
+    // 3. 建立該排所有獨立追日轉軸群組（每座固定 UNIT_TRACKER_LEN，2 片模組）
+    placements.forEach(({ slaveId, slMeta, chKey, chIndex, chCount, subCenterZ }) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 2.55, subCenterZ);
 
-    for (let s = 0; s < segCount; s++) {
-      const slaveId = colDef.strings[s];
-      const slMeta = slaveById.get(slaveId);
-      const channels = slMeta?.channels?.length ? slMeta.channels : [`${slaveId}-1`];
-      const segStartZ = colDef.zStart + s * (segLen + slaveGap);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, UNIT_TRACKER_LEN, 6), tubeMat);
+      tube.rotation.x = Math.PI / 2;
+      pivot.add(tube);
 
-      const chCount = channels.length;
-      const chGap = 0.42;
-      const subLen = (segLen - (chCount - 1) * chGap) / chCount;
+      const mat = panelMaterial.clone();
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.07, UNIT_TRACKER_LEN), mat);
+      panel.position.set(0, 0.14, 0);
+      panel.castShadow = true;
+      panel.receiveShadow = true;
+      panel.userData.trackerKey = chKey;
+      pivot.add(panel);
 
-      for (let c = 0; c < chCount; c++) {
-        const chKey = channels[c]; // e.g. 'PV1-A'
-        const subCenterZ = segStartZ + subLen / 2 + c * (subLen + chGap);
+      // 建立 3D 異常／選取浮動標籤（預設隱藏，異常或被選取時顯示）
+      const lblDiv = document.createElement('div');
+      lblDiv.className = 'label-3d tracker-label';
+      lblDiv.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectTracker(chKey, true);
+      });
+      const lblObj = new CSS2DObject(lblDiv);
+      lblObj.position.set(0, 2.2, 0);
+      lblObj.visible = false;
+      pivot.add(lblObj);
 
-        const pivot = new THREE.Group();
-        pivot.position.set(x, 2.55, subCenterZ);
+      scene.add(pivot);
+      trackerPivots.push(pivot);
+      clickableTrackerMeshes.push(panel);
 
-        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, subLen, 6), tubeMat);
-        tube.rotation.x = Math.PI / 2;
-        pivot.add(tube);
-
-        const mat = panelMaterial.clone();
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.07, subLen), mat);
-        panel.position.set(0, 0.14, 0);
-        panel.castShadow = true;
-        panel.receiveShadow = true;
-        panel.userData.trackerKey = chKey;
-        pivot.add(panel);
-
-        // 建立 3D 異常／選取浮動標籤（預設隱藏，異常或被選取時顯示）
-        const lblDiv = document.createElement('div');
-        lblDiv.className = 'label-3d tracker-label';
-        lblDiv.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectTracker(chKey, true);
-        });
-        const lblObj = new CSS2DObject(lblDiv);
-        lblObj.position.set(0, 2.2, 0);
-        lblObj.visible = false;
-        pivot.add(lblObj);
-
-        scene.add(pivot);
-        trackerPivots.push(pivot);
-        clickableTrackerMeshes.push(panel);
-
-        const [pvKey, chLetter] = chKey.split('-');
-        const zoneObj = getZoneForCol(colDef.col);
-        trackerRegistry.set(chKey, {
-          key: chKey,
-          pvKey: pvKey || '',
-          ch: chLetter || '',
-          slaveId,
-          pnpg: slMeta?.pnpg || slaveId,
-          master: slMeta?.master || '',
-          col: colDef.col,
-          zoneId: zoneObj.id,
-          zoneName: `${zoneObj.name} (${zoneObj.label})`,
-          slaveIdx: slMeta?.slaveIdx?.[c] ?? null,
-          uid: slMeta?.uid || '',
-          cleanDeg: slMeta?.cleanDeg ?? 180,
-          vehADeg: slMeta?.vehADeg ?? 180,
-          vehBDeg: slMeta?.vehBDeg ?? 180,
-          note: slMeta?.note || '',
-          channelOrder: c + 1,
-          channelTotal: chCount,
-          pivot,
-          panelMesh: panel,
-          panelMat: mat,
-          worldPos: new THREE.Vector3(x, 2.55, subCenterZ),
-          labelObj: lblObj,
-          labelDiv: lblDiv
-        });
-      }
-    }
+      const [pvKey, chLetter] = chKey.split('-');
+      const zoneObj = getZoneForCol(colDef.col);
+      trackerRegistry.set(chKey, {
+        key: chKey,
+        pvKey: pvKey || '',
+        ch: chLetter || '',
+        slaveId,
+        pnpg: slMeta?.pnpg || slaveId,
+        master: slMeta?.master || '',
+        col: colDef.col,
+        zoneId: zoneObj.id,
+        zoneName: `${zoneObj.name} (${zoneObj.label})`,
+        slaveIdx: slMeta?.slaveIdx?.[chIndex] ?? null,
+        uid: slMeta?.uid || '',
+        cleanDeg: slMeta?.cleanDeg ?? 180,
+        vehADeg: slMeta?.vehADeg ?? 180,
+        vehBDeg: slMeta?.vehBDeg ?? 180,
+        note: slMeta?.note || '',
+        channelOrder: chIndex + 1,
+        channelTotal: chCount,
+        pivot,
+        panelMesh: panel,
+        panelMat: mat,
+        worldPos: new THREE.Vector3(x, 2.55, subCenterZ),
+        labelObj: lblObj,
+        labelDiv: lblDiv
+      });
+    });
 
     // 4. 排號地標（每排北側端點小牌 — 白底深字高對比）
     const numCanvas = document.createElement('canvas');
@@ -1323,7 +1340,7 @@ function updateAllVisuals() {
     const vis = stationVisuals.get(station.id);
     if (!vis) return;
 
-    const visible = station.isCoreFive || state.showControlGroup;
+    const visible = state.showSoilSensors && (station.isCoreFive || state.showControlGroup);
     vis.group.visible = visible;
     vis.label.visible = visible && state.showLabels;
 
@@ -1358,11 +1375,12 @@ function updateAllVisuals() {
     `;
   });
 
-  // 切換對照組與 B1 氣象站可見性
+  // 切換對照組與 B1 氣象站可見性（偵測器隱藏時一併隱藏氣象與光度立桿）
   envVisuals.forEach(item => {
     if (item.isControlOnly) {
-      item.group.visible = state.showControlGroup;
-      if (item.label) item.label.visible = state.showControlGroup && state.showLabels;
+      const showEnv = state.showSoilSensors && state.showControlGroup;
+      item.group.visible = showEnv;
+      if (item.label) item.label.visible = showEnv && state.showLabels;
     } else if (item.label) {
       item.label.visible = state.showLabels;
     }
@@ -1642,6 +1660,7 @@ function applyTrackersTo3D() {
   if (state.trackerSourceMode === 'solar') {
     trackerRegistry.forEach((entry) => {
       const isSelected = state.selectedTrackerKey === entry.key;
+      entry.panelMat.color.setHex(isSelected ? 0xe0f2fe : 0xffffff);
       entry.panelMat.emissive.setHex(isSelected ? 0x0284c7 : 0x000000);
       entry.panelMat.emissiveIntensity = isSelected ? 0.65 : 0;
       entry.labelObj.visible = isSelected && state.showLabels;
@@ -1695,17 +1714,21 @@ function applyTrackersTo3D() {
         anomalies.push({ entry, valObj, tilt, diffRaw, signedDiffRaw, diffPct, isSevere, isOverCurrent });
       }
 
-      // 視覺高亮：選取為青藍光、嚴重偏離為紅光、一般偏離／過流為橘光
+      // 視覺高亮：選取為青藍光、異常追日器統一改為高對比亮黃色（與底層紅色缺水熱區清楚區隔）
       if (isSelected) {
+        entry.panelMat.color.setHex(0xe0f2fe);
         entry.panelMat.emissive.setHex(0x0ea5e9);
-        entry.panelMat.emissiveIntensity = 0.75;
+        entry.panelMat.emissiveIntensity = 0.72;
       } else if (isSevere) {
-        entry.panelMat.emissive.setHex(0xef4444);
-        entry.panelMat.emissiveIntensity = 0.78;
+        entry.panelMat.color.setHex(0xfef08a);
+        entry.panelMat.emissive.setHex(0xfacc15);
+        entry.panelMat.emissiveIntensity = 0.92;
       } else if (isAnomaly) {
-        entry.panelMat.emissive.setHex(0xea580c);
-        entry.panelMat.emissiveIntensity = 0.62;
+        entry.panelMat.color.setHex(0xfef9c3);
+        entry.panelMat.emissive.setHex(0xeab308);
+        entry.panelMat.emissiveIntensity = 0.75;
       } else {
+        entry.panelMat.color.setHex(0xffffff);
         entry.panelMat.emissive.setHex(0x000000);
         entry.panelMat.emissiveIntensity = 0;
       }
@@ -2847,6 +2870,26 @@ function bindUI() {
         trkMsg.textContent = `❌ ${err.message}`;
       }
     }
+  });
+
+  const syncSensorsVisibilityUI = () => {
+    const chk = document.getElementById('toggle-show-sensors');
+    const btn = document.getElementById('btn-toggle-sensors');
+    if (chk) chk.checked = state.showSoilSensors;
+    if (btn) btn.textContent = state.showSoilSensors ? '👁 隱藏偵測器' : '👁 顯示偵測器';
+  };
+
+  document.getElementById('toggle-show-sensors')?.addEventListener('change', (e) => {
+    state.showSoilSensors = e.target.checked;
+    syncSensorsVisibilityUI();
+    updateAllVisuals();
+  });
+
+  document.getElementById('btn-toggle-sensors')?.addEventListener('click', () => {
+    state.showSoilSensors = !state.showSoilSensors;
+    syncSensorsVisibilityUI();
+    updateAllVisuals();
+    showToast(state.showSoilSensors ? '👁 已顯示 3D 偵測器' : '🙈 已隱藏 3D 偵測器');
   });
 
   document.getElementById('toggle-control-group').addEventListener('change', (e) => {
