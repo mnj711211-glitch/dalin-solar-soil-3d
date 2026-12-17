@@ -243,8 +243,8 @@ function initScene() {
   const labelEl = document.getElementById('label-container');
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
-  scene.fog = new THREE.FogExp2(0xffffff, 0.0012);
+  scene.background = new THREE.Color(0xcceaff);
+  scene.fog = new THREE.FogExp2(0xe2f2ff, 0.0020);
 
   camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 600);
   camera.position.set(2, 92, 122);
@@ -273,25 +273,28 @@ function initScene() {
   controls.maxDistance = 210;
   controls.target.set(-1, 0, -2);
 
-  // 光源（亮白背景高對比日光配置）
-  hemiLight = new THREE.HemisphereLight(0xffffff, 0xdce6f2, 1.05);
+  // 光源（白天晴空農田自然日光配置）
+  hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x8bb567, 1.15);
   scene.add(hemiLight);
 
-  sunLight = new THREE.DirectionalLight(0xfffaf0, 2.0);
+  sunLight = new THREE.DirectionalLight(0xfffaf0, 2.15);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.left = -75;
-  sunLight.shadow.camera.right = 75;
-  sunLight.shadow.camera.top = 60;
-  sunLight.shadow.camera.bottom = -60;
+  sunLight.shadow.camera.left = -80;
+  sunLight.shadow.camera.right = 80;
+  sunLight.shadow.camera.top = 65;
+  sunLight.shadow.camera.bottom = -65;
   sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 220;
+  sunLight.shadow.camera.far = 240;
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
+  // 晴空天球與白雲
+  buildDaytimeSky();
+
   // 太陽視覺球 + 3D 太陽運行弧線 + 陽光指向線
   sunSphere = new THREE.Mesh(
-    new THREE.SphereGeometry(2.4, 24, 24),
+    new THREE.SphereGeometry(2.6, 24, 24),
     new THREE.MeshBasicMaterial({ color: 0xf59e0b })
   );
   scene.add(sunSphere);
@@ -304,11 +307,12 @@ function initScene() {
 
   sunRayLine = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.4 })
+    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.42 })
   );
   scene.add(sunRayLine);
 
   buildEnvironmentGround();
+  buildFarmlandTrees();
   buildSolarTrackerArray();
   buildLandmarks();
   buildHeatmapLayer();
@@ -350,14 +354,197 @@ function initScene() {
   });
 }
 
+function buildDaytimeSky() {
+  // 晴朗藍天漸層穹頂（上藍下白，像白天置身嘉義大林田野）
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 32;
+  skyCanvas.height = 512;
+  const sctx = skyCanvas.getContext('2d');
+  const grad = sctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0.0, '#4ba3e3');
+  grad.addColorStop(0.32, '#8ed0f9');
+  grad.addColorStop(0.50, '#ddf1ff');
+  grad.addColorStop(0.56, '#f2f9ff');
+  grad.addColorStop(1.0, '#e8f3e3');
+  sctx.fillStyle = grad;
+  sctx.fillRect(0, 0, 32, 512);
+
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(360, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  scene.add(skyDome);
+
+  // 高空柔白雲朵群
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false });
+  const cloudCenters = [
+    [-115, 78, -110, 1.3],
+    [20, 86, -135, 1.5],
+    [135, 74, -85, 1.2],
+    [-140, 72, 45, 1.1],
+    [125, 82, 90, 1.4],
+    [-35, 92, 130, 1.25]
+  ];
+  const puffGeo = new THREE.SphereGeometry(1, 10, 8);
+  cloudCenters.forEach(([cx, cy, cz, sc]) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    const puffs = [
+      [0, 0, 0, 11, 4.2, 6.5],
+      [-9, -0.8, 1.5, 8, 3.2, 5.2],
+      [9.5, -0.6, -1, 8.5, 3.4, 5.5],
+      [3.5, 1.6, 0.8, 7.2, 3.5, 5.0]
+    ];
+    puffs.forEach(([px, py, pz, sx, sy, sz]) => {
+      const m = new THREE.Mesh(puffGeo, cloudMat);
+      m.position.set(px * sc, py * sc, pz * sc);
+      m.scale.set(sx * sc, sy * sc, sz * sc);
+      cg.add(m);
+    });
+    scene.add(cg);
+  });
+}
+
+function createFarmlandTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+
+  // 陽光草地與農田底色
+  ctx.fillStyle = '#97c268';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // 鄰近農田拼布塊（甘蔗田、草地、翻耕田畦）
+  const plots = [
+    { x: 0, y: 0, w: 320, h: 280, fill: '#88b658', stripe: 'rgba(65,105,35,0.16)', dir: 'h' },
+    { x: 328, y: 0, w: 360, h: 260, fill: '#a4cb70', stripe: 'rgba(85,125,40,0.14)', dir: 'v' },
+    { x: 696, y: 0, w: 328, h: 310, fill: '#7ead4e', stripe: 'rgba(55,95,30,0.16)', dir: 'h' },
+    { x: 0, y: 288, w: 290, h: 360, fill: '#b8a57a', stripe: 'rgba(120,90,48,0.18)', dir: 'v' },
+    { x: 298, y: 268, w: 390, h: 380, fill: '#8fbe5c', stripe: 'rgba(62,102,32,0.13)', dir: 'h' },
+    { x: 696, y: 318, w: 328, h: 340, fill: '#79a84a', stripe: 'rgba(50,88,28,0.16)', dir: 'v' },
+    { x: 0, y: 656, w: 350, h: 368, fill: '#86b554', stripe: 'rgba(60,98,32,0.15)', dir: 'h' },
+    { x: 358, y: 656, w: 330, h: 368, fill: '#a6c96c', stripe: 'rgba(92,126,45,0.14)', dir: 'v' },
+    { x: 696, y: 666, w: 328, h: 358, fill: '#c2b086', stripe: 'rgba(130,98,55,0.16)', dir: 'h' }
+  ];
+  plots.forEach((p) => {
+    ctx.fillStyle = p.fill;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = p.stripe;
+    ctx.lineWidth = 3;
+    if (p.dir === 'h') {
+      for (let yy = p.y + 8; yy < p.y + p.h; yy += 14) {
+        ctx.beginPath(); ctx.moveTo(p.x, yy); ctx.lineTo(p.x + p.w, yy); ctx.stroke();
+      }
+    } else {
+      for (let xx = p.x + 8; xx < p.x + p.w; xx += 14) {
+        ctx.beginPath(); ctx.moveTo(xx, p.y); ctx.lineTo(xx, p.y + p.h); ctx.stroke();
+      }
+    }
+  });
+
+  // 田埂小徑線
+  ctx.strokeStyle = 'rgba(214, 200, 168, 0.72)';
+  ctx.lineWidth = 7;
+  [324, 692].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1024); ctx.stroke(); });
+  [284, 652].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1024, y); ctx.stroke(); });
+
+  // 細微自然雜點增加土地真實感
+  for (let i = 0; i < 4500; i++) {
+    const rx = (i * 197) % 1024;
+    const ry = (i * 353) % 1024;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,240,0.06)' : 'rgba(40,70,20,0.06)';
+    ctx.fillRect(rx, ry, 4, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createFieldSoilTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c4b28a';
+  ctx.fillRect(0, 0, 512, 512);
+  // 南北向耕作田畦與淺草紋理
+  for (let x = 0; x < 512; x += 16) {
+    ctx.fillStyle = x % 32 === 0 ? 'rgba(122, 164, 78, 0.28)' : 'rgba(150, 118, 72, 0.16)';
+    ctx.fillRect(x, 0, 9, 512);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildFarmlandTrees() {
+  // 依空拍圖配置案場外圍田邊樹叢與防風林（不遮擋任何太陽能板與感測站）
+  const treeSpots = [
+    // 東側與東南側樹林（對應空拍圖右側茂密樹叢）
+    [60, -14, 1.25], [64, -6, 1.4], [61, 4, 1.3], [67, 10, 1.5], [57, 14, 1.15],
+    [66, 22, 1.35], [56, 26, 1.2], [44, 40, 1.4], [36, 44, 1.25], [70, -18, 1.3],
+    // 南側與西南側田埂零星樹木
+    [16, 48, 1.1], [-4, 49, 1.25], [-24, 45, 1.15], [-44, 38, 1.3], [-58, 30, 1.2],
+    // 西側與北側遠處防風林
+    [-68, 16, 1.35], [-72, -4, 1.25], [-68, -22, 1.4], [-64, -38, 1.2],
+    [-36, -46, 1.15], [-10, -48, 1.3], [18, -42, 1.2], [46, -34, 1.25]
+  ];
+
+  const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.6, 6);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5836, roughness: 0.92 });
+  const crownGeo = new THREE.DodecahedronGeometry(2.3, 1);
+  const crownMat1 = new THREE.MeshStandardMaterial({ color: 0x4d9132, roughness: 0.85 });
+  const crownMat2 = new THREE.MeshStandardMaterial({ color: 0x67ab3f, roughness: 0.82 });
+
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
+  const crowns1 = new THREE.InstancedMesh(crownGeo, crownMat1, treeSpots.length);
+  const crowns2 = new THREE.InstancedMesh(crownGeo, crownMat2, treeSpots.length);
+
+  const dummy = new THREE.Object3D();
+  treeSpots.forEach(([x, z, s], idx) => {
+    dummy.position.set(x, 1.2 * s, z);
+    dummy.scale.set(s, s, s);
+    dummy.rotation.set(0, idx * 1.1, 0);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x, 3.6 * s, z);
+    dummy.scale.set(s * 1.1, s * 0.95, s * 1.1);
+    dummy.updateMatrix();
+    crowns1.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x + 0.85 * s, 4.4 * s, z - 0.65 * s);
+    dummy.scale.set(s * 0.78, s * 0.72, s * 0.78);
+    dummy.updateMatrix();
+    crowns2.setMatrixAt(idx, dummy.matrix);
+  });
+
+  trunks.castShadow = true;
+  crowns1.castShadow = true;
+  crowns2.castShadow = true;
+  scene.add(trunks, crowns1, crowns2);
+}
+
 function buildEnvironmentGround() {
-  // 外圍純白底板（與白色場景背景無縫融合）
+  // 外圍大片嘉義大林陽光農田地景
+  const farmTex = createFarmlandTexture();
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(420, 340),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+    new THREE.PlaneGeometry(580, 580),
+    new THREE.MeshStandardMaterial({ map: farmTex, roughness: 0.95, metalness: 0.0 })
   );
   outerGround.rotation.x = -Math.PI / 2;
   outerGround.position.y = -0.18;
+  outerGround.receiveShadow = true;
   scene.add(outerGround);
 
   // 案場梯形邊界（對應工程圖圍籬形狀）
@@ -371,7 +558,7 @@ function buildEnvironmentGround() {
     new THREE.Vector3(-53, 0.04, -33)
   ];
 
-  // 案場內土壤與作物底面（淺暖灰綠底，襯托熱區與深藍太陽能板）
+  // 案場內土壤與作物底面（日間自然耕地質感，襯托熱區與深藍太陽能板）
   const fieldShape = new THREE.Shape();
   fieldShape.moveTo(boundaryPts[0].x, -boundaryPts[0].z);
   for (let i = 1; i < boundaryPts.length; i++) {
@@ -380,23 +567,23 @@ function buildEnvironmentGround() {
   const fieldGeo = new THREE.ShapeGeometry(fieldShape);
   const fieldMesh = new THREE.Mesh(
     fieldGeo,
-    new THREE.MeshStandardMaterial({ color: 0xe6ece4, roughness: 0.95 })
+    new THREE.MeshStandardMaterial({ map: createFieldSoilTexture(), color: 0xe9e4d5, roughness: 0.95 })
   );
   fieldMesh.rotation.x = -Math.PI / 2;
   fieldMesh.position.y = -0.05;
   fieldMesh.receiveShadow = true;
   scene.add(fieldMesh);
 
-  // 案場邊界線（深灰工程圍籬線）
+  // 案場圍籬邊界線（農地綠色網籬線）
   const lineGeo = new THREE.BufferGeometry().setFromPoints(boundaryPts);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.85 });
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x365314, transparent: true, opacity: 0.85 });
   scene.add(new THREE.Line(lineGeo, lineMat));
 
-  // 北側（上方）砂石農路（淺石灰色）
-  const roadGeo = new THREE.PlaneGeometry(118, 5.2);
+  // 北側（上方）砂石農路（對應空拍圖亮米白砂石便道）
+  const roadGeo = new THREE.PlaneGeometry(132, 5.4);
   const roadMesh = new THREE.Mesh(
     roadGeo,
-    new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.96 })
+    new THREE.MeshStandardMaterial({ color: 0xe7dec7, roughness: 0.96 })
   );
   roadMesh.rotation.x = -Math.PI / 2;
   roadMesh.rotation.z = -Math.atan2(15, 105);
@@ -404,15 +591,38 @@ function buildEnvironmentGround() {
   roadMesh.receiveShadow = true;
   scene.add(roadMesh);
 
-  // 東南角灌溉水渠（清亮水藍色）
-  const canal = new THREE.Mesh(
-    new THREE.PlaneGeometry(46, 10),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.15 })
+  // 東側鄉間柏油農路（對應空拍圖右上側農路）
+  const eastLane = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 110),
+    new THREE.MeshStandardMaterial({ color: 0x747d88, roughness: 0.92 })
   );
-  canal.rotation.x = -Math.PI / 2;
-  canal.rotation.z = 0.62;
-  canal.position.set(47, -0.1, 28);
-  scene.add(canal);
+  eastLane.rotation.x = -Math.PI / 2;
+  eastLane.rotation.z = -0.22;
+  eastLane.position.set(57.5, -0.04, -4);
+  eastLane.receiveShadow = true;
+  scene.add(eastLane);
+
+  // 東南角灌溉水渠（含水泥護岸與水閘橫樑，對應空拍圖右下水溝）
+  const canalGroup = new THREE.Group();
+  canalGroup.position.set(47, -0.1, 28);
+  canalGroup.rotation.y = 0.62;
+
+  const canalBank = new THREE.Mesh(
+    new THREE.BoxGeometry(50, 0.25, 11.4),
+    new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.9 })
+  );
+  canalBank.position.y = -0.05;
+  canalGroup.add(canalBank);
+
+  const canalWater = new THREE.Mesh(
+    new THREE.PlaneGeometry(49, 9.4),
+    new THREE.MeshStandardMaterial({ color: 0x2c7fa8, roughness: 0.22, metalness: 0.18 })
+  );
+  canalWater.rotation.x = -Math.PI / 2;
+  canalWater.position.y = 0.09;
+  canalGroup.add(canalWater);
+
+  scene.add(canalGroup);
 
   // 四邊方位地標（右＝東 E、左＝西 W、上＝北 N、下＝南 S）
   const compassItems = [
@@ -444,7 +654,7 @@ function buildEnvironmentGround() {
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(item.x, 0.12, item.z);
+    mesh.position.set(item.x, 0.14, item.z);
     scene.add(mesh);
   });
 }
@@ -462,8 +672,8 @@ function buildSolarTrackerArray() {
 
   const postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
   const tubeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.75, roughness: 0.3 });
-  const napierMat = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.92 });
-  const cassavaMat = new THREE.MeshStandardMaterial({ color: 0x2d6a3e, roughness: 0.9 });
+  const napierMat = new THREE.MeshStandardMaterial({ color: 0x4c8c30, roughness: 0.9 });
+  const cassavaMat = new THREE.MeshStandardMaterial({ color: 0x6ea836, roughness: 0.88 });
 
   const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 2.5, 6);
   const postMatrices = [];
@@ -1182,15 +1392,15 @@ function updateSunAndTrackers() {
 
     sunRayLine.geometry.setFromPoints([orbPos, new THREE.Vector3(0, 2.5, 0)]);
     sunRayLine.visible = true;
-    scene.background.setHex(0xffffff);
+    scene.background.setHex(0xcceaff);
   } else {
-    // 夜間／日出前／日落後（維持清爽淡白底）
+    // 夜間／日出前／日落後（維持柔和晴朗清晨天空色）
     sunLight.position.set(0, 40, 20);
-    sunLight.intensity = 0.55;
-    hemiLight.intensity = 0.75;
+    sunLight.intensity = 0.85;
+    hemiLight.intensity = 0.85;
     sunSphere.visible = false;
     sunRayLine.visible = false;
-    scene.background.setHex(0xf1f5f9);
+    scene.background.setHex(0xdbeafe);
   }
 
   // 計算真實水平南北軸單軸追日傾角（正值＝朝東/右，負值＝朝西/左）
