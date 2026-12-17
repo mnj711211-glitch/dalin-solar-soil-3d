@@ -487,24 +487,85 @@ function createFieldSoilTexture() {
   return tex;
 }
 
+function createWaterSurfaceTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#2a6f92');
+  g.addColorStop(0.5, '#3483ab');
+  g.addColorStop(1, '#276585');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // 柔和陽光水波紋
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.18)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 73) % 512;
+    const y = (i * 41) % 512;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 22, y - 4, x + 44, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function addWaterwayLabel(text, x, z, rotZ = 0, width = 16, height = 3.8) {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 76;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(10, 8, 300, 60, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 32px "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 160, 39);
+
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = rotZ;
+  mesh.position.set(x, 0.16, z);
+  scene.add(mesh);
+}
+
 function buildFarmlandTrees() {
-  // 依空拍圖配置案場外圍田邊樹叢與防風林（不遮擋任何太陽能板與感測站）
+  // 依 Google Maps 衛星圖配置：沿鹿掘溝兩岸堤防、旱知溪南岸及案場西／北外圍樹叢（絕不落入河道內）
   const treeSpots = [
-    // 東側與東南側樹林（對應空拍圖右側茂密樹叢）
-    [60, -14, 1.25], [64, -6, 1.4], [61, 4, 1.3], [67, 10, 1.5], [57, 14, 1.15],
-    [66, 22, 1.35], [56, 26, 1.2], [44, 40, 1.4], [36, 44, 1.25], [70, -18, 1.3],
-    // 南側與西南側田埂零星樹木
-    [16, 48, 1.1], [-4, 49, 1.25], [-24, 45, 1.15], [-44, 38, 1.3], [-58, 30, 1.2],
-    // 西側與北側遠處防風林
-    [-68, 16, 1.35], [-72, -4, 1.25], [-68, -22, 1.4], [-64, -38, 1.2],
-    [-36, -46, 1.15], [-10, -48, 1.3], [18, -42, 1.2], [46, -34, 1.25]
+    // 鹿掘溝西岸（案場右側河岸樹帶，含河灣醒目大樹）
+    [66, -24, 1.35], [61, -15, 1.4], [56, -7, 1.25], [52, 2, 1.15],
+    [47, 14, 1.75], // 衛星圖鹿掘溝彎道旁標誌性大圓樹冠
+    [43, 21, 1.2], [35, 30, 1.25], [27, 40, 1.3], [16, 46, 1.35], [6, 44, 1.25],
+    // 鹿掘溝東岸（對岸綠地樹叢）
+    [104, -30, 1.4], [100, -14, 1.35], [106, 2, 1.3], [92, 46, 1.45], [80, 56, 1.3], [68, 66, 1.35],
+    // 旱知溪南岸（案場下方溪岸對面樹叢）
+    [-76, 44, 1.3], [-58, 52, 1.35], [-40, 58, 1.25], [-20, 66, 1.2], [-4, 70, 1.3],
+    // 西側與北側外圍田埂零星防風林
+    [-68, 12, 1.25], [-72, -8, 1.2], [-68, -26, 1.35], [-60, -40, 1.2]
   ];
 
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.6, 6);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5836, roughness: 0.92 });
   const crownGeo = new THREE.DodecahedronGeometry(2.3, 1);
-  const crownMat1 = new THREE.MeshStandardMaterial({ color: 0x4d9132, roughness: 0.85 });
-  const crownMat2 = new THREE.MeshStandardMaterial({ color: 0x67ab3f, roughness: 0.82 });
+  const crownMat1 = new THREE.MeshStandardMaterial({ color: 0x3f7f2b, roughness: 0.86 });
+  const crownMat2 = new THREE.MeshStandardMaterial({ color: 0x5c9e38, roughness: 0.82 });
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
   const crowns1 = new THREE.InstancedMesh(crownGeo, crownMat1, treeSpots.length);
@@ -579,7 +640,7 @@ function buildEnvironmentGround() {
   const lineMat = new THREE.LineBasicMaterial({ color: 0x365314, transparent: true, opacity: 0.85 });
   scene.add(new THREE.Line(lineGeo, lineMat));
 
-  // 北側（上方）砂石農路（對應空拍圖亮米白砂石便道）
+  // 北側（上方）砂石農路（對應衛星圖上方米白砂石便道）
   const roadGeo = new THREE.PlaneGeometry(132, 5.4);
   const roadMesh = new THREE.Mesh(
     roadGeo,
@@ -591,70 +652,128 @@ function buildEnvironmentGround() {
   roadMesh.receiveShadow = true;
   scene.add(roadMesh);
 
-  // 東側鄉間柏油農路（對應空拍圖右上側農路）
-  const eastLane = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 110),
-    new THREE.MeshStandardMaterial({ color: 0x747d88, roughness: 0.92 })
+  // 東南側堤岸水泥農路（緊貼案場右側邊界與鹿掘溝之間的堤岸道路）
+  const leveePts = [
+    [57, -14], [52, -2], [44, 12], [33, 28], [22, 43], [11, 55]
+  ];
+  const leveeMat = new THREE.MeshStandardMaterial({ color: 0xd8d3c8, roughness: 0.94 });
+  for (let i = 0; i < leveePts.length - 1; i++) {
+    const [x1, z1] = leveePts[i];
+    const [x2, z2] = leveePts[i + 1];
+    const len = Math.hypot(x2 - x1, z2 - z1) + 1.2;
+    const ang = Math.atan2(z2 - z1, x2 - x1);
+    const seg = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.8), leveeMat);
+    seg.rotation.x = -Math.PI / 2;
+    seg.rotation.z = -ang;
+    seg.position.set((x1 + x2) / 2, -0.02, (z1 + z2) / 2);
+    seg.receiveShadow = true;
+    scene.add(seg);
+  }
+
+  // 共用水面材質（鹿掘溝 + 旱知溪）
+  const waterTex = createWaterSurfaceTexture();
+  const waterMat = new THREE.MeshStandardMaterial({
+    map: waterTex,
+    color: 0x3b8fb8,
+    roughness: 0.22,
+    metalness: 0.16
+  });
+
+  // 1. 右側（東／東南側）：「鹿掘溝」（寬闊主河道＋右側支流，對齊衛星圖真實走向）
+  const lujuePts = [
+    [86, -68], [74, -36], [62, -12], [55, 2], [46, 17], [34, 34], [22, 50], [11, 66], [-4, 92],
+    [32, 92], [48, 66], [64, 46], [82, 32], [128, 44], [128, 22], [90, 8], [98, -18], [114, -68]
+  ];
+  const lujueShape = new THREE.Shape();
+  lujueShape.moveTo(lujuePts[0][0], -lujuePts[0][1]);
+  for (let i = 1; i < lujuePts.length; i++) {
+    lujueShape.lineTo(lujuePts[i][0], -lujuePts[i][1]);
+  }
+  lujueShape.closePath();
+  const lujueMesh = new THREE.Mesh(new THREE.ShapeGeometry(lujueShape), waterMat);
+  lujueMesh.rotation.x = -Math.PI / 2;
+  lujueMesh.position.y = -0.08;
+  scene.add(lujueMesh);
+
+  // 2. 下方（西南／南側）：「旱知溪」（自西側斜流向東南，於案場下方匯入鹿掘溝）
+  const hanzhiPts = [
+    [-125, 10], [-82, 24], [-54, 35], [-26, 46], [-4, 53], [18, 56],
+    [14, 70], [-10, 65], [-32, 57], [-58, 46], [-86, 35], [-125, 21]
+  ];
+  const hanzhiShape = new THREE.Shape();
+  hanzhiShape.moveTo(hanzhiPts[0][0], -hanzhiPts[0][1]);
+  for (let i = 1; i < hanzhiPts.length; i++) {
+    hanzhiShape.lineTo(hanzhiPts[i][0], -hanzhiPts[i][1]);
+  }
+  hanzhiShape.closePath();
+  const hanzhiMesh = new THREE.Mesh(new THREE.ShapeGeometry(hanzhiShape), waterMat);
+  hanzhiMesh.rotation.x = -Math.PI / 2;
+  hanzhiMesh.position.y = -0.07;
+  scene.add(hanzhiMesh);
+
+  // 旱知溪跌水工／攔水壩白色水花線（對應衛星圖底部溪面斜向白條）
+  const weirMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
+  [-18, -14].forEach((wx, i) => {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 11.5), weirMat);
+    bar.rotation.x = -Math.PI / 2;
+    bar.rotation.z = 0.25;
+    bar.position.set(wx, -0.05, 55 + i * 1.4);
+    scene.add(bar);
+  });
+
+  // 河道名稱水標（鹿掘溝 × 2、旱知溪 × 1，對應衛星圖標註位置）
+  addWaterwayLabel('💧 鹿掘溝', 60, 26, 0.85, 16, 3.8);
+  addWaterwayLabel('💧 鹿掘溝', 98, 22, -0.35, 15, 3.6);
+  addWaterwayLabel('💧 旱知溪', -44, 44, -0.38, 16, 3.8);
+
+  // 東北角聚落農舍（對應衛星圖右上角「大林農電共生試驗案場」旁鐵皮農舍）
+  const neShed = new THREE.Group();
+  const shed1 = new THREE.Mesh(
+    new THREE.BoxGeometry(9, 3.6, 7),
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 })
   );
-  eastLane.rotation.x = -Math.PI / 2;
-  eastLane.rotation.z = -0.22;
-  eastLane.position.set(57.5, -0.04, -4);
-  eastLane.receiveShadow = true;
-  scene.add(eastLane);
-
-  // 東南角灌溉水渠（含水泥護岸與水閘橫樑，對應空拍圖右下水溝）
-  const canalGroup = new THREE.Group();
-  canalGroup.position.set(47, -0.1, 28);
-  canalGroup.rotation.y = 0.62;
-
-  const canalBank = new THREE.Mesh(
-    new THREE.BoxGeometry(50, 0.25, 11.4),
-    new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.9 })
+  shed1.position.set(0, 1.8, 0);
+  const roof1 = new THREE.Mesh(
+    new THREE.BoxGeometry(9.6, 0.35, 7.6),
+    new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.45 })
   );
-  canalBank.position.y = -0.05;
-  canalGroup.add(canalBank);
-
-  const canalWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(49, 9.4),
-    new THREE.MeshStandardMaterial({ color: 0x2c7fa8, roughness: 0.22, metalness: 0.18 })
-  );
-  canalWater.rotation.x = -Math.PI / 2;
-  canalWater.position.y = 0.09;
-  canalGroup.add(canalWater);
-
-  scene.add(canalGroup);
+  roof1.position.set(0, 3.75, 0);
+  neShed.add(shed1, roof1);
+  neShed.position.set(74, 0, -40);
+  neShed.rotation.y = 0.42;
+  scene.add(neShed);
 
   // 四邊方位地標（右＝東 E、左＝西 W、上＝北 N、下＝南 S）
   const compassItems = [
-    { text: '東 E（日出）', x: 61, z: 3, color: '#b45309' },
-    { text: '西 W（日落）', x: -61, z: 3, color: '#c2410c' },
+    { text: '東 E（鹿掘溝側）', x: 76, z: -2, color: '#0369a1' },
+    { text: '西 W（日落）', x: -64, z: 3, color: '#c2410c' },
     { text: '北 N', x: 0, z: -36, color: '#334155' },
-    { text: '南 S', x: 0, z: 43, color: '#334155' }
+    { text: '南 S（旱知溪側）', x: -18, z: 72, color: '#0369a1' }
   ];
   compassItems.forEach((item) => {
     const c = document.createElement('canvas');
-    c.width = 256;
+    c.width = 280;
     c.height = 64;
     const ctx = c.getContext('2d');
     ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.strokeStyle = item.color;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(4, 6, 248, 52, 16);
+    ctx.roundRect(4, 6, 272, 52, 16);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = item.color;
-    ctx.font = 'bold 26px "Microsoft JhengHei", sans-serif';
+    ctx.font = 'bold 24px "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(item.text, 128, 33);
+    ctx.fillText(item.text, 140, 33);
 
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(11.5, 2.9),
+      new THREE.PlaneGeometry(13.5, 3.1),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(item.x, 0.14, item.z);
+    mesh.position.set(item.x, 0.16, item.z);
     scene.add(mesh);
   });
 }
