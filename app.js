@@ -30,12 +30,12 @@ const COLUMN_LAYOUT = [
 ];
 
 const TRACKER_ZONES = [
-  { id: 'M1', name: 'M1 區', minCol: 1, maxCol: 5, label: '1–5 排', slavesLabel: 'A1～A13', color: '#38bdf8' },
-  { id: 'M2', name: 'M2 區', minCol: 6, maxCol: 8, label: '6–8 排', slavesLabel: 'B1～B13', color: '#4ade80' },
-  { id: 'M3', name: 'M3 區', minCol: 9, maxCol: 11, label: '9–11 排', slavesLabel: 'C1～C15', color: '#e879f9' },
-  { id: 'M4', name: 'M4 區', minCol: 12, maxCol: 14, label: '12–14 排', slavesLabel: 'D1～D15', color: '#818cf8' },
-  { id: 'M5', name: 'M5 區', minCol: 15, maxCol: 18, label: '15–18 排', slavesLabel: 'E1～E20', color: '#22c55e' },
-  { id: 'M6', name: 'M6 區', minCol: 19, maxCol: 20, label: '19–20 排', slavesLabel: 'F1～F8', color: '#fbbf24' }
+  { id: 'M1', name: 'M1 區', minCol: 1, maxCol: 5, label: '1–5 排', slavesLabel: 'A1～A13', color: '#0284c7' },
+  { id: 'M2', name: 'M2 區', minCol: 6, maxCol: 8, label: '6–8 排', slavesLabel: 'B1～B13', color: '#16a34a' },
+  { id: 'M3', name: 'M3 區', minCol: 9, maxCol: 11, label: '9–11 排', slavesLabel: 'C1～C15', color: '#c026d3' },
+  { id: 'M4', name: 'M4 區', minCol: 12, maxCol: 14, label: '12–14 排', slavesLabel: 'D1～D15', color: '#4f46e5' },
+  { id: 'M5', name: 'M5 區', minCol: 15, maxCol: 18, label: '15–18 排', slavesLabel: 'E1～E20', color: '#15803d' },
+  { id: 'M6', name: 'M6 區', minCol: 19, maxCol: 20, label: '19–20 排', slavesLabel: 'F1～F8', color: '#d97706' }
 ];
 
 function getZoneForCol(col) {
@@ -243,8 +243,8 @@ function initScene() {
   const labelEl = document.getElementById('label-container');
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0c1628);
-  scene.fog = new THREE.FogExp2(0x0c1628, 0.0032);
+  scene.background = new THREE.Color(0xffffff);
+  scene.fog = new THREE.FogExp2(0xffffff, 0.0012);
 
   camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 600);
   camera.position.set(2, 92, 122);
@@ -273,11 +273,11 @@ function initScene() {
   controls.maxDistance = 210;
   controls.target.set(-1, 0, -2);
 
-  // 光源
-  hemiLight = new THREE.HemisphereLight(0xbfe3ff, 0x1e3a28, 0.9);
+  // 光源（亮白背景高對比日光配置）
+  hemiLight = new THREE.HemisphereLight(0xffffff, 0xdce6f2, 1.05);
   scene.add(hemiLight);
 
-  sunLight = new THREE.DirectionalLight(0xfff7e6, 2.2);
+  sunLight = new THREE.DirectionalLight(0xfffaf0, 2.0);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.left = -75;
@@ -292,19 +292,19 @@ function initScene() {
   // 太陽視覺球 + 3D 太陽運行弧線 + 陽光指向線
   sunSphere = new THREE.Mesh(
     new THREE.SphereGeometry(2.4, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
   );
   scene.add(sunSphere);
 
   sunArcLine = new THREE.Line(
     new THREE.BufferGeometry(),
-    new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65 })
+    new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.72 })
   );
   scene.add(sunArcLine);
 
   sunRayLine = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-    new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.32 })
+    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.4 })
   );
   scene.add(sunRayLine);
 
@@ -351,14 +351,13 @@ function initScene() {
 }
 
 function buildEnvironmentGround() {
-  // 外圍農地底板
+  // 外圍純白底板（與白色場景背景無縫融合）
   const outerGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(360, 280),
-    new THREE.MeshStandardMaterial({ color: 0x16241c, roughness: 0.96 })
+    new THREE.PlaneGeometry(420, 340),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
   );
   outerGround.rotation.x = -Math.PI / 2;
   outerGround.position.y = -0.18;
-  outerGround.receiveShadow = true;
   scene.add(outerGround);
 
   // 案場梯形邊界（對應工程圖圍籬形狀）
@@ -372,7 +371,7 @@ function buildEnvironmentGround() {
     new THREE.Vector3(-53, 0.04, -33)
   ];
 
-  // 案場內土壤與作物底面
+  // 案場內土壤與作物底面（淺暖灰綠底，襯托熱區與深藍太陽能板）
   const fieldShape = new THREE.Shape();
   fieldShape.moveTo(boundaryPts[0].x, -boundaryPts[0].z);
   for (let i = 1; i < boundaryPts.length; i++) {
@@ -381,23 +380,23 @@ function buildEnvironmentGround() {
   const fieldGeo = new THREE.ShapeGeometry(fieldShape);
   const fieldMesh = new THREE.Mesh(
     fieldGeo,
-    new THREE.MeshStandardMaterial({ color: 0x263826, roughness: 0.95 })
+    new THREE.MeshStandardMaterial({ color: 0xe6ece4, roughness: 0.95 })
   );
   fieldMesh.rotation.x = -Math.PI / 2;
   fieldMesh.position.y = -0.05;
   fieldMesh.receiveShadow = true;
   scene.add(fieldMesh);
 
-  // 案場邊界線（淡灰白工程圍籬線）
+  // 案場邊界線（深灰工程圍籬線）
   const lineGeo = new THREE.BufferGeometry().setFromPoints(boundaryPts);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.7 });
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.85 });
   scene.add(new THREE.Line(lineGeo, lineMat));
 
-  // 北側（上方）砂石農路（對應空拍圖左上側白色便道）
+  // 北側（上方）砂石農路（淺石灰色）
   const roadGeo = new THREE.PlaneGeometry(118, 5.2);
   const roadMesh = new THREE.Mesh(
     roadGeo,
-    new THREE.MeshStandardMaterial({ color: 0x7c7463, roughness: 0.98 })
+    new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.96 })
   );
   roadMesh.rotation.x = -Math.PI / 2;
   roadMesh.rotation.z = -Math.atan2(15, 105);
@@ -405,10 +404,10 @@ function buildEnvironmentGround() {
   roadMesh.receiveShadow = true;
   scene.add(roadMesh);
 
-  // 東南角灌溉水渠（對應空拍圖右下水溝）
+  // 東南角灌溉水渠（清亮水藍色）
   const canal = new THREE.Mesh(
     new THREE.PlaneGeometry(46, 10),
-    new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.15 })
   );
   canal.rotation.x = -Math.PI / 2;
   canal.rotation.z = 0.62;
@@ -417,19 +416,19 @@ function buildEnvironmentGround() {
 
   // 四邊方位地標（右＝東 E、左＝西 W、上＝北 N、下＝南 S）
   const compassItems = [
-    { text: '東 E（日出）', x: 61, z: 3, color: '#fde047' },
-    { text: '西 W（日落）', x: -61, z: 3, color: '#fb923c' },
-    { text: '北 N', x: 0, z: -36, color: '#94a3b8' },
-    { text: '南 S', x: 0, z: 43, color: '#94a3b8' }
+    { text: '東 E（日出）', x: 61, z: 3, color: '#b45309' },
+    { text: '西 W（日落）', x: -61, z: 3, color: '#c2410c' },
+    { text: '北 N', x: 0, z: -36, color: '#334155' },
+    { text: '南 S', x: 0, z: 43, color: '#334155' }
   ];
   compassItems.forEach((item) => {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.strokeStyle = item.color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.roundRect(4, 6, 248, 52, 16);
     ctx.fill();
@@ -581,17 +580,17 @@ function buildSolarTrackerArray() {
       }
     }
 
-    // 4. 排號地標（每排北側端點小牌）
+    // 4. 排號地標（每排北側端點小牌 — 白底深字高對比）
     const numCanvas = document.createElement('canvas');
     numCanvas.width = 64;
     numCanvas.height = 64;
     const nctx = numCanvas.getContext('2d');
-    nctx.fillStyle = 'rgba(15,23,42,0.85)';
+    nctx.fillStyle = 'rgba(255,255,255,0.95)';
     nctx.beginPath(); nctx.arc(32, 32, 26, 0, Math.PI * 2); nctx.fill();
-    nctx.strokeStyle = '#64748b';
-    nctx.lineWidth = 3;
+    nctx.strokeStyle = '#475569';
+    nctx.lineWidth = 3.5;
     nctx.stroke();
-    nctx.fillStyle = '#e2e8f0';
+    nctx.fillStyle = '#0f172a';
     nctx.font = 'bold 28px sans-serif';
     nctx.textAlign = 'center';
     nctx.textBaseline = 'middle';
@@ -634,9 +633,9 @@ function buildSolarTrackerArray() {
     zc.width = 320;
     zc.height = 68;
     const zctx = zc.getContext('2d');
-    zctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    zctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     zctx.strokeStyle = z.color;
-    zctx.lineWidth = 3.5;
+    zctx.lineWidth = 4;
     zctx.beginPath();
     zctx.roundRect(4, 6, 312, 56, 14);
     zctx.fill();
@@ -1172,10 +1171,10 @@ function updateSunAndTrackers() {
   if (isDay) {
     sunLight.position.set(sol.sx * lightRadius, sol.sy * lightRadius, sol.sz * lightRadius);
     const sunStrength = Math.min(1, Math.sin(THREE.MathUtils.degToRad(sol.elevDeg)) * 1.45 + 0.25);
-    sunLight.intensity = 2.35 * sunStrength;
-    hemiLight.intensity = 0.55 + 0.45 * sunStrength;
+    sunLight.intensity = 2.1 * sunStrength;
+    hemiLight.intensity = 0.85 + 0.3 * sunStrength;
     // 清晨／黃昏偏暖橘色、正午偏明亮日光白
-    sunLight.color.setHSL(0.11, Math.max(0.08, 0.72 - sol.elevDeg / 55), 0.96);
+    sunLight.color.setHSL(0.11, Math.max(0.05, 0.45 - sol.elevDeg / 70), 0.98);
 
     const orbPos = new THREE.Vector3(sol.sx * orbRadius, sol.sy * orbRadius, sol.sz * orbRadius);
     sunSphere.position.copy(orbPos);
@@ -1183,15 +1182,15 @@ function updateSunAndTrackers() {
 
     sunRayLine.geometry.setFromPoints([orbPos, new THREE.Vector3(0, 2.5, 0)]);
     sunRayLine.visible = true;
-    scene.background.setHex(0x0d182b);
+    scene.background.setHex(0xffffff);
   } else {
-    // 夜間／日出前／日落後
+    // 夜間／日出前／日落後（維持清爽淡白底）
     sunLight.position.set(0, 40, 20);
-    sunLight.intensity = 0.22;
-    hemiLight.intensity = 0.35;
+    sunLight.intensity = 0.55;
+    hemiLight.intensity = 0.75;
     sunSphere.visible = false;
     sunRayLine.visible = false;
-    scene.background.setHex(0x060b16);
+    scene.background.setHex(0xf1f5f9);
   }
 
   // 計算真實水平南北軸單軸追日傾角（正值＝朝東/右，負值＝朝西/左）
@@ -1642,15 +1641,15 @@ function renderTrackerDetailPanel(trackerKey) {
       <div class="sensor-grid">
         <div class="metric-box">
           <span>現場原始值</span>
-          <strong style="color:#38bdf8">${valObj.raw}</strong>
+          <strong style="color:#0284c7">${valObj.raw}</strong>
         </div>
         <div class="metric-box">
           <span>÷100 絕對角</span>
-          <strong style="color:#fde047">${tilt.deg100Abs.toFixed(2)}°</strong>
+          <strong style="color:#b45309">${tilt.deg100Abs.toFixed(2)}°</strong>
         </div>
         <div class="metric-box">
           <span>相對水平傾角</span>
-          <strong style="color:#86efac">${Math.abs(tilt.deg180East) < 0.05 ? '水平 0°' : `${tilt.deg180East > 0 ? '東' : '西'}${Math.abs(tilt.deg180East).toFixed(1)}°`}</strong>
+          <strong style="color:#15803d">${Math.abs(tilt.deg180East) < 0.05 ? '水平 0°' : `${tilt.deg180East > 0 ? '東' : '西'}${Math.abs(tilt.deg180East).toFixed(1)}°`}</strong>
         </div>
       </div>
       <div class="sensor-grid" style="margin-bottom:0">
@@ -1978,7 +1977,7 @@ function renderDetailPanel() {
       <div class="sensor-grid">
         <div class="metric-box">
           <span>土壤濕度</span>
-          <strong style="color:${s.moisture < state.criticalThreshold ? '#fca5a5' : (s.moisture < state.warningThreshold ? '#fcd34d' : '#86efac')}">${s.moisture.toFixed(1)}%</strong>
+          <strong style="color:${s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d')}">${s.moisture.toFixed(1)}%</strong>
         </div>
         <div class="metric-box">
           <span>土壤溫度</span>
@@ -2005,7 +2004,7 @@ function renderDetailPanel() {
 
   document.getElementById('detail-content').innerHTML = `
     <div class="advice-box ${m.status}">${advice}</div>
-    <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">
+    <div style="font-size:12px;color:#475569;margin-bottom:8px;">
       所在位置：<b>${station.isCoreFive ? `第 ${station.col} 排（${station.zoneLabel}）` : station.zoneLabel}</b> ｜ 作物：<b>${station.crop}</b>
     </div>
     ${sensorsHtml}
@@ -2110,15 +2109,15 @@ function selectEnvStation(envId, shouldFly = false) {
       <div class="sensor-grid">
         <div class="metric-box">
           <span>氣溫</span>
-          <strong style="color:#fcd34d">${s.temp.toFixed(1)}°C</strong>
+          <strong style="color:#d97706">${s.temp.toFixed(1)}°C</strong>
         </div>
         <div class="metric-box">
           <span>相對濕度</span>
-          <strong style="color:#7dd3fc">${s.humidity.toFixed(1)}%</strong>
+          <strong style="color:#0284c7">${s.humidity.toFixed(1)}%</strong>
         </div>
         <div class="metric-box">
           <span>光照度</span>
-          <strong style="color:#fde047">${Math.round(s.lux).toLocaleString()}</strong>
+          <strong style="color:#b45309">${Math.round(s.lux).toLocaleString()}</strong>
         </div>
       </div>
     </div>
@@ -2134,7 +2133,7 @@ function selectEnvStation(envId, shouldFly = false) {
       🌤 <b>${stationTitle}（${envSt.sensors.length} / ${envSt.sensors.length} 線上）</b><br/>
       平均氣溫 <b>${avgTemp}°C</b> ｜ 平均濕度 <b>${avgHum}%</b> ｜ 平均光照 <b>${avgLux.toLocaleString()} Lux</b>
     </div>
-    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px;">
+    <div style="font-size:11.5px;color:#475569;margin-bottom:8px;">
       來源主機：<b>儀表板-${envSt.hostId || 'tb2951'}</b> ｜ LoRa 閘道：<b>${envSt.gatewaySsid || 'tb3220'}</b>（每 ${envSt.reportIntervalSec || 300} 秒回報）
     </div>
     ${sensorsHtml}
@@ -2448,13 +2447,13 @@ function bindUI() {
       const norm = normalizeInputToRaw(val);
       const tilt = computeTrackerTilt(norm);
       if (trkMsg) {
-        trkMsg.style.color = '#86efac';
+        trkMsg.style.color = '#15803d';
         trkMsg.textContent = `✅ 已套用 ${count} 座追日器 → 原始值 ${norm}（${tilt.detailLabel}）`;
       }
       showToast(`✅ 已套用 ${count} 座太陽能板為 ${tilt.detailLabel}`);
     } catch (err) {
       if (trkMsg) {
-        trkMsg.style.color = '#fca5a5';
+        trkMsg.style.color = '#dc2626';
         trkMsg.textContent = `❌ 套用失敗：${err.message}`;
       }
     }
@@ -2468,7 +2467,7 @@ function bindUI() {
     });
     if (trkText) trkText.value = lines.join('\n');
     if (trkMsg) {
-      trkMsg.style.color = '#7dd3fc';
+      trkMsg.style.color = '#0284c7';
       trkMsg.textContent = `📄 已載入目前 ${lines.length} 座追日器數值，可直接修改後按「立即套用到 3D 案場」。`;
     }
   });
@@ -2476,7 +2475,7 @@ function bindUI() {
   document.getElementById('btn-tracker-reset-live')?.addEventListener('click', () => {
     applyTrackerPreset('live');
     if (trkMsg) {
-      trkMsg.style.color = '#86efac';
+      trkMsg.style.color = '#15803d';
       trkMsg.textContent = `✅ 已還原 SEPV 現場實測快照（${rawTrackerSnapshot?.capturedAt || '--'}）。`;
     }
     showToast('✅ 已還原 SEPV 現場實測角度');
@@ -2490,13 +2489,13 @@ function bindUI() {
     try {
       const fresh = await triggerSepvSyncOnly();
       if (trkMsg) {
-        trkMsg.style.color = '#86efac';
+        trkMsg.style.color = '#15803d';
         trkMsg.textContent = `✅ 已取得 SEPV 大林最新資料（${fresh.activeTrackerCount} 座，擷取時間 ${fresh.capturedAt}）！`;
       }
       showToast(`✅ SEPV 追日已同步：${fresh.activeTrackerCount} 座 (${fresh.capturedAt})`);
     } catch (err) {
       if (trkMsg) {
-        trkMsg.style.color = '#fca5a5';
+        trkMsg.style.color = '#dc2626';
         trkMsg.textContent = `❌ SEPV 同步失敗：${err.message}`;
       }
     } finally {
@@ -2509,13 +2508,13 @@ function bindUI() {
     try {
       const count = parseAndApplyTrackerText(trkText?.value || '');
       if (trkMsg) {
-        trkMsg.style.color = '#86efac';
+        trkMsg.style.color = '#15803d';
         trkMsg.textContent = `✅ 成功解析並套用 ${count} 座太陽能板至 3D 案場！`;
       }
       showToast(`✅ 已更新 ${count} 座太陽能板角度`);
     } catch (err) {
       if (trkMsg) {
-        trkMsg.style.color = '#fca5a5';
+        trkMsg.style.color = '#dc2626';
         trkMsg.textContent = `❌ ${err.message}`;
       }
     }
@@ -2589,8 +2588,8 @@ function bindUI() {
   document.getElementById('btn-reset-snapshot').addEventListener('click', () => {
     resetToSnapshot();
     impText.value = JSON.stringify(state.stations, null, 2);
-    impMsg.style.color = '#86efac';
-    impMsg.textContent = '✅ 已還原為 2026-12-07 09:47 樂農系統實測數據。';
+    impMsg.style.color = '#15803d';
+    impMsg.textContent = '✅ 已還原為最新實測數據。';
   });
 
   document.getElementById('btn-apply-import').addEventListener('click', () => {
@@ -2601,10 +2600,10 @@ function bindUI() {
       }
       state.stations = parsed;
       updateAllVisuals();
-      impMsg.style.color = '#86efac';
+      impMsg.style.color = '#15803d';
       impMsg.textContent = '✅ 已套用最新感測數據並重繪 3D 補水熱區！';
     } catch (err) {
-      impMsg.style.color = '#fca5a5';
+      impMsg.style.color = '#dc2626';
       impMsg.textContent = `❌ JSON 解析失敗：${err.message}`;
     }
   });
