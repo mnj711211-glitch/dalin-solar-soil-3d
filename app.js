@@ -1386,6 +1386,15 @@ function updateAllVisuals() {
     }
   });
 
+  // 隱藏土壤偵測器時，同步隱藏地面紅色補水熱區與底部圖例，讓太陽能模組檢視完全乾淨無遮擋
+  if (heatmapMesh) {
+    heatmapMesh.visible = state.showSoilSensors;
+  }
+  const legendBar = document.querySelector('.legend-bar');
+  if (legendBar) {
+    legendBar.classList.toggle('hidden', !state.showSoilSensors);
+  }
+
   // 更新頂部 KPI
   document.getElementById('count-critical').textContent = `${cCrit} 區`;
   document.getElementById('count-warning').textContent = `${cWarn} 區`;
@@ -1396,6 +1405,8 @@ function updateAllVisuals() {
   renderStationList();
   if (state.selectedTrackerKey) {
     renderTrackerDetailPanel(state.selectedTrackerKey);
+  } else if (!state.showSoilSensors) {
+    document.getElementById('detail-panel')?.classList.add('collapsed');
   } else if (state.selectedEnvId) {
     selectEnvStation(state.selectedEnvId, false);
   } else {
@@ -2876,7 +2887,14 @@ function bindUI() {
     const chk = document.getElementById('toggle-show-sensors');
     const btn = document.getElementById('btn-toggle-sensors');
     if (chk) chk.checked = state.showSoilSensors;
-    if (btn) btn.textContent = state.showSoilSensors ? '👁 隱藏偵測器' : '👁 顯示偵測器';
+    if (btn) {
+      btn.textContent = state.showSoilSensors ? '☀️ 隱藏土濕（純看模組）' : '👁 顯示土濕與偵測器';
+      btn.classList.toggle('is-hidden-mode', !state.showSoilSensors);
+    }
+    // 切換為純看模組時，若右側正開著土壤站點卡片就自動收合，避免佔用視角
+    if (!state.showSoilSensors && !state.selectedTrackerKey) {
+      document.getElementById('detail-panel')?.classList.add('collapsed');
+    }
   };
 
   document.getElementById('toggle-show-sensors')?.addEventListener('change', (e) => {
@@ -2889,7 +2907,7 @@ function bindUI() {
     state.showSoilSensors = !state.showSoilSensors;
     syncSensorsVisibilityUI();
     updateAllVisuals();
-    showToast(state.showSoilSensors ? '👁 已顯示 3D 偵測器' : '🙈 已隱藏 3D 偵測器');
+    showToast(state.showSoilSensors ? '👁 已顯示 3D 土濕熱區與偵測器' : '☀️ 已隱藏土濕標籤與熱區（純檢視太陽能模組）');
   });
 
   document.getElementById('toggle-control-group').addEventListener('change', (e) => {

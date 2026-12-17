@@ -186,6 +186,27 @@ html, body, #app {
   border-color: #0369a1;
 }
 
+.btn-inspect {
+  background: #fef9c3;
+  border-color: #ca8a04;
+  color: #713f12;
+}
+
+.btn-inspect:hover {
+  background: #fef08a;
+  border-color: #a16207;
+}
+
+.btn-inspect.is-hidden-mode {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.btn-inspect.is-hidden-mode:hover {
+  background: linear-gradient(135deg, #15803d, #16a34a);
+}
+
 .btn-water {
   background: linear-gradient(135deg, #0891b2, #06b6d4);
   border-color: #0891b2;

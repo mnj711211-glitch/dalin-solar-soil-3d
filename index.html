@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>大林薯光案場 — 3D 太陽能追日陣列與土壤補水可視化</title>
-  <link rel="stylesheet" href="./styles.css?v=20261217-v3" />
+  <link rel="stylesheet" href="./styles.css?v=20261217-v4" />
   <script type="importmap">
     {
       "imports": {
@@ -56,7 +56,7 @@
 
       <div class="top-actions">
         <button class="btn btn-ghost" id="btn-top-view" title="一鍵回到正上方平面俯視圖">⬆️ 上視圖</button>
-        <button class="btn btn-ghost" id="btn-toggle-sensors" title="隱藏或顯示 3D 土壤偵測器立桿與標籤">👁 隱藏偵測器</button>
+        <button class="btn btn-inspect" id="btn-toggle-sensors" title="一鍵隱藏所有土壤偵測標籤、立桿與紅色補水熱區，專心檢視 154 座太陽能模組">☀️ 隱藏土濕（純看模組）</button>
         <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
         <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
         <button class="btn btn-ghost" id="btn-open-tracker-apply" title="貼上 SEPV 監控表格或直接輸入現場數值套用到 3D 太陽能板">📐 套用追日數值</button>
@@ -75,7 +75,7 @@
 
         <label class="toggle-row compact-toggle">
           <input type="checkbox" id="toggle-show-sensors" checked />
-          <span>顯示 3D 偵測器（立桿、光圈與標籤）</span>
+          <span>顯示 3D 土壤偵測器（標籤、立桿與熱區）</span>
         </label>
 
         <label class="toggle-row compact-toggle">
@@ -342,6 +342,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261217-v3"></script>
+  <script type="module" src="./app.js?v=20261217-v4"></script>
 </body>
 </html>
