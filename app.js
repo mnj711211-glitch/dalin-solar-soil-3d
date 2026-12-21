@@ -128,7 +128,9 @@ let state = {
   showSoilSensors: true,
   showControlGroup: false,
   showLabels: true,
-  autoSun: false
+  autoSun: false,
+  controlPanelDock: 'bottom', // 'bottom' | 'left'
+  controlPanelHidden: false
 };
 
 // Three.js 物件參考
@@ -1871,7 +1873,9 @@ function applyTrackersTo3D() {
       entry.panelMat.opacity = state.panelOpacity;
       entry.panelMat.visible = state.panelOpacity > 0.01;
 
-      const showLbl = state.showLabels && (isSelected || (isAnomaly && state.showTrackerAnomalyLabels));
+      // 點選模組時不再於 3D 面板上方跳出遮擋視線的浮動卡片，完整資訊統一顯示於右側詳細面板；
+      // 只有主動勾選「3D 浮動顯示全部異常座標籤」時才於 3D 中顯示異常標籤
+      const showLbl = state.showLabels && isAnomaly && state.showTrackerAnomalyLabels;
       entry.labelObj.visible = showLbl;
       if (showLbl) {
         const cls = isSelected
@@ -3173,6 +3177,47 @@ function bindUI() {
     setDetailPanelCollapsed(true);
   });
 
+  // 控制資訊欄：隱藏／展開 與 底部橫排／左側直排 切換
+  const syncControlPanelUI = () => {
+    const panel = document.getElementById('control-panel');
+    const reopenBtn = document.getElementById('btn-reopen-control');
+    const dockBtn = document.getElementById('btn-toggle-control-dock');
+    if (!panel) return;
+    const isBottom = state.controlPanelDock === 'bottom';
+    const isHidden = state.controlPanelHidden;
+
+    panel.classList.toggle('dock-bottom', isBottom);
+    panel.classList.toggle('collapsed', isHidden);
+    document.body.classList.toggle('has-bottom-dock', isBottom && !isHidden);
+
+    if (dockBtn) {
+      dockBtn.textContent = isBottom ? '⬅️ 移到左側' : '⬇️ 移到底部';
+    }
+    if (reopenBtn) {
+      reopenBtn.classList.toggle('hidden', !isHidden);
+      reopenBtn.classList.toggle('dock-left-pos', !isBottom);
+    }
+    syncDynamicLayoutOffsets();
+  };
+
+  document.getElementById('btn-hide-control')?.addEventListener('click', () => {
+    state.controlPanelHidden = true;
+    syncControlPanelUI();
+  });
+
+  document.getElementById('btn-reopen-control')?.addEventListener('click', () => {
+    state.controlPanelHidden = false;
+    syncControlPanelUI();
+  });
+
+  document.getElementById('btn-toggle-control-dock')?.addEventListener('click', () => {
+    state.controlPanelDock = state.controlPanelDock === 'bottom' ? 'left' : 'bottom';
+    state.controlPanelHidden = false;
+    syncControlPanelUI();
+  });
+
+  syncControlPanelUI();
+
   document.getElementById('btn-reopen-detail')?.addEventListener('click', () => {
     if (state.selectedTrackerKey) {
       renderTrackerDetailPanel(state.selectedTrackerKey);
@@ -3286,19 +3331,36 @@ function animate() {
   labelRenderer.render(scene, camera);
 }
 
-function setupTopbarLayoutSync() {
+function syncDynamicLayoutOffsets() {
   const topbar = document.querySelector('.topbar');
-  if (!topbar) return;
-  const syncOffset = () => {
+  if (topbar) {
     const rect = topbar.getBoundingClientRect();
     const offset = Math.max(66, Math.ceil(rect.bottom + 8));
     document.documentElement.style.setProperty('--topbar-offset', `${offset}px`);
-  };
-  syncOffset();
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(syncOffset).observe(topbar);
   }
-  window.addEventListener('resize', syncOffset);
+  const ctrl = document.getElementById('control-panel');
+  const isBottomOpen = ctrl && ctrl.classList.contains('dock-bottom') && !ctrl.classList.contains('collapsed');
+  if (isBottomOpen) {
+    const cRect = ctrl.getBoundingClientRect();
+    const dockSpace = Math.max(180, Math.ceil(window.innerHeight - cRect.top + 8));
+    document.documentElement.style.setProperty('--bottom-panel-offset', `${dockSpace}px`);
+    document.documentElement.style.setProperty('--legend-bottom', `${dockSpace}px`);
+  } else {
+    document.documentElement.style.setProperty('--bottom-panel-offset', '68px');
+    document.documentElement.style.setProperty('--legend-bottom', '12px');
+  }
+}
+
+function setupTopbarLayoutSync() {
+  const topbar = document.querySelector('.topbar');
+  const ctrl = document.getElementById('control-panel');
+  syncDynamicLayoutOffsets();
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(syncDynamicLayoutOffsets);
+    if (topbar) ro.observe(topbar);
+    if (ctrl) ro.observe(ctrl);
+  }
+  window.addEventListener('resize', syncDynamicLayoutOffsets);
 }
 
 async function bootstrap() {

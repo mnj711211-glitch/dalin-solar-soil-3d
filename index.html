@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>大林薯光案場 — 3D 太陽能追日陣列與土壤補水可視化</title>
-  <link rel="stylesheet" href="./styles.css?v=20261221-v9" />
+  <link rel="stylesheet" href="./styles.css?v=20261221-v10" />
   <script type="importmap">
     {
       "imports": {
@@ -64,8 +64,17 @@
       </div>
     </header>
 
-    <!-- 左側控制與 5 台設備清單 -->
-    <aside class="sidebar left-panel">
+    <!-- 監控與控制資訊欄（預設底部橫排，不遮擋左右太陽能模組；支援一鍵隱藏或切回左側） -->
+    <button class="btn control-reopen-tab hidden" id="btn-reopen-control" title="展開監控與控制資訊欄">☰ 展開控制資訊欄</button>
+    <aside class="sidebar left-panel dock-bottom" id="control-panel">
+      <div class="control-panel-toolbar">
+        <div class="control-panel-title">🎛 監控與控制資訊欄</div>
+        <div class="control-panel-actions">
+          <button class="btn btn-chip" id="btn-toggle-control-dock" title="在「底部橫排」與「左側直排」之間切換">⬅️ 移到左側</button>
+          <button class="btn btn-chip" id="btn-hide-control" title="收合隱藏整個控制資訊欄，最大化 3D 檢視畫面">🔽 收合隱藏</button>
+        </div>
+      </div>
+      <div class="control-panel-body">
       <section class="panel-block">
         <div class="block-header">
           <h2>📍 五大土壤監測點位</h2>
@@ -234,6 +243,7 @@
 
         <button class="btn btn-ghost" id="btn-import" style="width:100%;margin-top:10px;" title="手動貼上或匯入土壤感測 JSON 數據">📋 手動匯入 / 檢視土壤 JSON</button>
       </section>
+      </div>
     </aside>
 
     <!-- 右側點位詳細資訊與模擬補水面板 -->
@@ -343,6 +353,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261221-v9"></script>
+  <script type="module" src="./app.js?v=20261221-v10"></script>
 </body>
 </html>
