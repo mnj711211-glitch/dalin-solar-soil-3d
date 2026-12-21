@@ -1332,7 +1332,15 @@ function updateEnvHeaderAndLabels() {
   });
 }
 
-function updateAllVisuals() {
+function setDetailPanelCollapsed(collapsed) {
+  const panel = document.getElementById('detail-panel');
+  const reopenBtn = document.getElementById('btn-reopen-detail');
+  if (panel) panel.classList.toggle('collapsed', collapsed);
+  if (reopenBtn) reopenBtn.classList.toggle('hidden', !collapsed);
+}
+
+function updateAllVisuals(options = {}) {
+  const { skipDetailPanel = false } = options;
   let cCrit = 0, cWarn = 0, cHealthy = 0;
 
   state.stations.forEach((station) => {
@@ -1403,14 +1411,16 @@ function updateAllVisuals() {
   updateEnvHeaderAndLabels();
   redrawHeatmap();
   renderStationList();
-  if (state.selectedTrackerKey) {
-    renderTrackerDetailPanel(state.selectedTrackerKey);
-  } else if (!state.showSoilSensors) {
-    document.getElementById('detail-panel')?.classList.add('collapsed');
-  } else if (state.selectedEnvId) {
-    selectEnvStation(state.selectedEnvId, false);
-  } else {
-    renderDetailPanel();
+  if (!skipDetailPanel) {
+    if (state.selectedTrackerKey) {
+      renderTrackerDetailPanel(state.selectedTrackerKey);
+    } else if (!state.showSoilSensors) {
+      setDetailPanelCollapsed(true);
+    } else if (state.selectedEnvId) {
+      selectEnvStation(state.selectedEnvId, false);
+    } else {
+      renderDetailPanel();
+    }
   }
   updateLegendUI();
   applyTrackersTo3D();
@@ -1965,8 +1975,7 @@ function renderTrackerDetailPanel(trackerKey) {
   const valObj = trackerValues.get(trackerKey) || { raw: 0, current: 0, time: '' };
   const tilt = computeTrackerTilt(valObj.raw);
 
-  const panel = document.getElementById('detail-panel');
-  panel.classList.remove('collapsed');
+  setDetailPanelCollapsed(false);
   document.getElementById('detail-title').textContent = `☀️ 第 ${entry.col} 排 ${entry.slaveId} ｜ ${entry.key}`;
 
   const masterInfo = trackerMapping?.masters?.find(m => m.id === entry.master);
@@ -1988,11 +1997,11 @@ function renderTrackerDetailPanel(trackerKey) {
     : '';
 
   document.getElementById('detail-content').innerHTML = `
-    <div class="advice-box ${statusCls}">
-      ${isSevere ? '🚨' : (isAnom ? '⚠️' : '✅')} <b>第 ${entry.col} 排 ${entry.slaveId}</b>（${entry.key} · 從控 ${entry.pnpg} 第 ${entry.channelOrder}/${entry.channelTotal} 通道）<br/>
+    <div class="advice-box ${statusCls}" id="td-advice">
+      <span id="td-icon">${isSevere ? '🚨' : (isAnom ? '⚠️' : '✅')}</span> <b>第 ${entry.col} 排 ${entry.slaveId}</b>（${entry.key} · 從控 ${entry.pnpg} 第 ${entry.channelOrder}/${entry.channelTotal} 通道）<br/>
       所屬分區：<b>${entry.zoneName}</b> ｜ 主控 <b>${entry.master}</b><br/>
-      目前套用：<b>${tilt.detailLabel}</b><br/>
-      本區基準：<b>${(zMedRaw / 100).toFixed(2)}°</b>（偏差 <b>${diffStr}</b>）${curWarnHtml}
+      目前套用：<b id="td-applied">${tilt.detailLabel}</b><br/>
+      本區基準：<b>${(zMedRaw / 100).toFixed(2)}°</b>（偏差 <b id="td-diff">${diffStr}</b>）${curWarnHtml}
     </div>
     ${noteHtml}
     <div class="sensor-subcard">
@@ -2000,19 +2009,19 @@ function renderTrackerDetailPanel(trackerKey) {
         <strong>現場監控數值</strong>
         <span class="ssid-tag">第 ${entry.col} 排 · ${entry.master} (${masterInfo?.addrRange || ''})</span>
       </div>
-      <div class="sensor-time">最後更新：${valObj.time || rawTrackerSnapshot?.capturedAt || '--'}</div>
+      <div class="sensor-time" id="td-time">最後更新：${valObj.time || rawTrackerSnapshot?.capturedAt || '--'}</div>
       <div class="sensor-grid">
         <div class="metric-box">
           <span>現場原始值</span>
-          <strong style="color:#0284c7">${valObj.raw}</strong>
+          <strong id="td-raw" style="color:#0284c7">${valObj.raw}</strong>
         </div>
         <div class="metric-box">
           <span>÷100 絕對角</span>
-          <strong style="color:#b45309">${tilt.deg100Abs.toFixed(2)}°</strong>
+          <strong id="td-abs" style="color:#b45309">${tilt.deg100Abs.toFixed(2)}°</strong>
         </div>
         <div class="metric-box">
           <span>相對水平傾角</span>
-          <strong style="color:#15803d">${Math.abs(tilt.deg180East) < 0.05 ? '水平 0°' : `${tilt.deg180East > 0 ? '東' : '西'}${Math.abs(tilt.deg180East).toFixed(1)}°`}</strong>
+          <strong id="td-rel" style="color:#15803d">${Math.abs(tilt.deg180East) < 0.05 ? '水平 0°' : `${tilt.deg180East > 0 ? '東' : '西'}${Math.abs(tilt.deg180East).toFixed(1)}°`}</strong>
         </div>
       </div>
       <div class="sensor-grid" style="margin-bottom:0">
@@ -2085,6 +2094,33 @@ function renderTrackerDetailPanel(trackerKey) {
     const prev = trackerValues.get(trackerKey) || { current: 0, time: '自訂' };
     trackerValues.set(trackerKey, { ...prev, raw: v, time: '手動調整' });
     applyTrackersTo3D();
+
+    // 不重建 DOM，即時就地刷新右側資訊卡數值，確保滑桿拖曳全程流暢不卡住
+    const liveTilt = computeTrackerTilt(v);
+    const liveStat = lastZoneStats.get(entry.zoneId);
+    const liveMed = liveStat?.medianRaw ?? zMedRaw;
+    const liveDiffDeg = liveMed ? (v - liveMed) / 100 : 0;
+    const liveDiffPct = (Math.abs(liveDiffDeg) / 90) * 100;
+    const liveAnom = liveStat && (v === 0 || Math.abs(liveDiffDeg) >= state.anomalyThresholdDeg);
+    const liveSev = liveAnom && (v === 0 || Math.abs(liveDiffDeg) >= Math.max(13.5, state.anomalyThresholdDeg * 1.5));
+
+    const elApplied = document.getElementById('td-applied');
+    const elDiff = document.getElementById('td-diff');
+    const elRaw = document.getElementById('td-raw');
+    const elAbs = document.getElementById('td-abs');
+    const elRel = document.getElementById('td-rel');
+    const elTime = document.getElementById('td-time');
+    const elAdvice = document.getElementById('td-advice');
+    const elIcon = document.getElementById('td-icon');
+
+    if (elApplied) elApplied.textContent = liveTilt.detailLabel;
+    if (elDiff) elDiff.textContent = `${liveDiffDeg >= 0 ? '+' : ''}${liveDiffDeg.toFixed(2)}° / ${liveDiffPct.toFixed(1)}%`;
+    if (elRaw) elRaw.textContent = String(v);
+    if (elAbs) elAbs.textContent = `${liveTilt.deg100Abs.toFixed(2)}°`;
+    if (elRel) elRel.textContent = Math.abs(liveTilt.deg180East) < 0.05 ? '水平 0°' : `${liveTilt.deg180East > 0 ? '東' : '西'}${Math.abs(liveTilt.deg180East).toFixed(1)}°`;
+    if (elTime) elTime.textContent = '最後更新：手動調整';
+    if (elIcon) elIcon.textContent = liveSev ? '🚨' : (liveAnom ? '⚠️' : '✅');
+    if (elAdvice) elAdvice.className = `advice-box ${liveSev ? 'critical' : (liveAnom ? 'warning' : 'healthy')}`;
   });
 
   document.getElementById('btn-apply-same-col').addEventListener('click', () => {
@@ -2309,26 +2345,27 @@ function renderStationList() {
   });
 }
 
+function buildStationAdviceHtml(station, m) {
+  if (m.status === 'critical') {
+    return `🚨 <b>急需補水警戒</b>：本區最低土壤含水率僅 <b>${m.minMoisture.toFixed(1)}%</b>（低於警戒值 ${state.criticalThreshold}%），建議優先開啟本排滴灌／噴灌補水，避免${station.crop}根系缺水受損。`;
+  }
+  if (m.status === 'warning') {
+    return `⚠️ <b>建議安排補水</b>：本區最低含水率為 <b>${m.minMoisture.toFixed(1)}%</b>（低於建議值 ${state.warningThreshold}%），可安排近期巡檢並適量補水。`;
+  }
+  return `✅ <b>水分狀態良好</b>：本區雙感測點含水率皆維持在 <b>${m.minMoisture.toFixed(1)}%</b> 以上，暫無急迫補水需求。`;
+}
+
 function renderDetailPanel() {
-  const panel = document.getElementById('detail-panel');
   const station = state.stations.find(s => s.id === state.selectedStationId);
   if (!station) {
-    panel.classList.add('collapsed');
+    setDetailPanelCollapsed(true);
     return;
   }
-  panel.classList.remove('collapsed');
+  setDetailPanelCollapsed(false);
 
   const m = getStationMetrics(station);
   document.getElementById('detail-title').textContent = `${station.id} ｜ ${station.groupName}`;
-
-  let advice = '';
-  if (m.status === 'critical') {
-    advice = `🚨 <b>急需補水警戒</b>：本區最低土壤含水率僅 <b>${m.minMoisture.toFixed(1)}%</b>（低於警戒值 ${state.criticalThreshold}%），建議優先開啟本排滴灌／噴灌補水，避免${station.crop}根系缺水受損。`;
-  } else if (m.status === 'warning') {
-    advice = `⚠️ <b>建議安排補水</b>：本區最低含水率為 <b>${m.minMoisture.toFixed(1)}%</b>（低於建議值 ${state.warningThreshold}%），可安排近期巡檢並適量補水。`;
-  } else {
-    advice = `✅ <b>水分狀態良好</b>：本區雙感測點含水率皆維持在 <b>${m.minMoisture.toFixed(1)}%</b> 以上，暫無急迫補水需求。`;
-  }
+  const advice = buildStationAdviceHtml(station, m);
 
   const sensorsHtml = station.sensors.map((s, idx) => `
     <div class="sensor-subcard">
@@ -2340,7 +2377,7 @@ function renderDetailPanel() {
       <div class="sensor-grid">
         <div class="metric-box">
           <span>土壤濕度</span>
-          <strong style="color:${s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d')}">${s.moisture.toFixed(1)}%</strong>
+          <strong class="sim-moisture-val" data-idx="${idx}" style="color:${s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d')}">${s.moisture.toFixed(1)}%</strong>
         </div>
         <div class="metric-box">
           <span>土壤溫度</span>
@@ -2354,7 +2391,7 @@ function renderDetailPanel() {
       <div class="slider-group" style="margin-bottom:0">
         <div class="slider-label">
           <span>模擬調整含水率</span>
-          <strong>${s.moisture.toFixed(1)}%</strong>
+          <strong class="sim-slider-readout" data-idx="${idx}">${s.moisture.toFixed(1)}%</strong>
         </div>
         <input type="range" class="sim-moisture-slider" data-idx="${idx}" min="0" max="40" step="0.5" value="${s.moisture}" />
       </div>
@@ -2366,7 +2403,7 @@ function renderDetailPanel() {
     : '';
 
   document.getElementById('detail-content').innerHTML = `
-    <div class="advice-box ${m.status}">${advice}</div>
+    <div class="advice-box ${m.status}" id="soil-advice-box">${advice}</div>
     <div style="font-size:12px;color:#475569;margin-bottom:8px;">
       所在位置：<b>${station.isCoreFive ? `第 ${station.col} 排（${station.zoneLabel}）` : station.zoneLabel}</b> ｜ 作物：<b>${station.crop}</b>
     </div>
@@ -2379,8 +2416,27 @@ function renderDetailPanel() {
   document.querySelectorAll('.sim-moisture-slider').forEach(slider => {
     slider.addEventListener('input', (e) => {
       const idx = Number(e.target.dataset.idx);
-      station.sensors[idx].moisture = Number(e.target.value);
-      updateAllVisuals();
+      const val = Number(e.target.value);
+      station.sensors[idx].moisture = val;
+
+      // 就地更新數值與警戒色，不重建 DOM，徹底解決滑桿拖動中斷問題
+      const valEl = document.querySelector(`.sim-moisture-val[data-idx="${idx}"]`);
+      const readEl = document.querySelector(`.sim-slider-readout[data-idx="${idx}"]`);
+      const color = val < state.criticalThreshold ? '#dc2626' : (val < state.warningThreshold ? '#d97706' : '#15803d');
+      if (valEl) {
+        valEl.textContent = `${val.toFixed(1)}%`;
+        valEl.style.color = color;
+      }
+      if (readEl) readEl.textContent = `${val.toFixed(1)}%`;
+
+      const freshM = getStationMetrics(station);
+      const advBox = document.getElementById('soil-advice-box');
+      if (advBox) {
+        advBox.className = `advice-box ${freshM.status}`;
+        advBox.innerHTML = buildStationAdviceHtml(station, freshM);
+      }
+
+      updateAllVisuals({ skipDetailPanel: true });
     });
   });
 
@@ -2454,8 +2510,7 @@ function selectEnvStation(envId, shouldFly = false) {
   renderStationList();
   applyTrackersTo3D();
 
-  const panel = document.getElementById('detail-panel');
-  panel.classList.remove('collapsed');
+  setDetailPanelCollapsed(false);
   document.getElementById('detail-title').textContent = `🌤 ${envSt.zoneLabel}`;
 
   const avgTemp = (envSt.sensors.reduce((a, s) => a + s.temp, 0) / envSt.sensors.length).toFixed(1);
@@ -2893,7 +2948,7 @@ function bindUI() {
     }
     // 切換為純看模組時，若右側正開著土壤站點卡片就自動收合，避免佔用視角
     if (!state.showSoilSensors && !state.selectedTrackerKey) {
-      document.getElementById('detail-panel')?.classList.add('collapsed');
+      setDetailPanelCollapsed(true);
     }
   };
 
@@ -2945,7 +3000,21 @@ function bindUI() {
   document.getElementById('btn-jump-ctrl-lux').addEventListener('click', () => openEnvShortcut('CTRL_ENV'));
 
   document.getElementById('btn-close-detail').addEventListener('click', () => {
-    document.getElementById('detail-panel').classList.add('collapsed');
+    setDetailPanelCollapsed(true);
+  });
+
+  document.getElementById('btn-reopen-detail')?.addEventListener('click', () => {
+    if (state.selectedTrackerKey) {
+      renderTrackerDetailPanel(state.selectedTrackerKey);
+    } else if (state.selectedEnvId) {
+      selectEnvStation(state.selectedEnvId, false);
+    } else {
+      if (!state.selectedStationId && state.stations.length) {
+        state.selectedStationId = state.stations[0].id;
+      }
+      renderDetailPanel();
+    }
+    setDetailPanelCollapsed(false);
   });
 
   // 參考圖彈窗
@@ -3048,15 +3117,18 @@ function animate() {
 }
 
 async function bootstrap() {
-  // 偵測是否為本機支援即時同步的伺服器
-  try {
-    const capRes = await fetch('/api/capabilities', { cache: 'no-store' });
-    if (capRes.ok) {
-      const cap = await capRes.json();
-      state.liveSyncAvailable = Boolean(cap.liveSync);
-      state.sepvLiveSyncAvailable = Boolean(cap.sepvLiveSync);
-    }
-  } catch {}
+  // 僅於本機環境偵測即時同步 API，避免 GitHub Pages 產生多餘的 404 紀錄
+  const isLocalHost = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+  if (isLocalHost) {
+    try {
+      const capRes = await fetch('/api/capabilities', { cache: 'no-store' });
+      if (capRes.ok) {
+        const cap = await capRes.json();
+        state.liveSyncAvailable = Boolean(cap.liveSync);
+        state.sepvLiveSyncAvailable = Boolean(cap.sepvLiveSync);
+      }
+    } catch {}
+  }
 
   const [sensorData, mapRes, trackerRes] = await Promise.allSettled([
     fetchLatestStaticSensors(),
