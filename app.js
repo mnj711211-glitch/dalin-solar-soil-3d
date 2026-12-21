@@ -3341,8 +3341,9 @@ function syncDynamicLayoutOffsets() {
   const ctrl = document.getElementById('control-panel');
   const isBottomOpen = ctrl && ctrl.classList.contains('dock-bottom') && !ctrl.classList.contains('collapsed');
   if (isBottomOpen) {
-    const cRect = ctrl.getBoundingClientRect();
-    const dockSpace = Math.max(180, Math.ceil(window.innerHeight - cRect.top + 8));
+    // 使用 offsetHeight（不受收合展開 transform 動畫位移影響），確保底部留白精準無重疊
+    const dockHeight = ctrl.offsetHeight || 196;
+    const dockSpace = Math.max(180, Math.ceil(dockHeight + 18));
     document.documentElement.style.setProperty('--bottom-panel-offset', `${dockSpace}px`);
     document.documentElement.style.setProperty('--legend-bottom', `${dockSpace}px`);
   } else {
