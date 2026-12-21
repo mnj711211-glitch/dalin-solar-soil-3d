@@ -10,6 +10,7 @@
   --warning: #d97706;
   --healthy: #16a34a;
   --wet: #0891b2;
+  --topbar-offset: 70px;
 }
 
 * {
@@ -68,12 +69,11 @@ html, body, #app {
   align-items: center;
   gap: 9px;
   min-width: 0;
-  overflow: hidden;
+  flex: 1 1 auto;
 }
 
 .brand > div {
   min-width: 0;
-  overflow: hidden;
 }
 
 .brand-icon {
@@ -101,8 +101,7 @@ html, body, #app {
   color: var(--muted);
   margin-top: 1px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
 }
 
 .kpi-strip {
@@ -240,7 +239,7 @@ html, body, #app {
 /* 側邊欄 */
 .sidebar {
   position: fixed;
-  top: 70px;
+  top: var(--topbar-offset, 70px);
   bottom: 68px;
   z-index: 15;
   width: 268px;
@@ -271,7 +270,7 @@ html, body, #app {
 
 .right-reopen-tab {
   position: fixed;
-  top: 76px;
+  top: calc(var(--topbar-offset, 70px) + 6px);
   right: 12px;
   z-index: 16;
   background: var(--panel);
@@ -1246,4 +1245,68 @@ input[type="range"] {
   background: rgba(254, 240, 138, 0.98);
   color: #713f12;
   box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45), 0 4px 12px rgba(15, 23, 42, 0.16);
+}
+
+/* 14 吋筆電與中小螢幕響應式雙層頂部列：避免標題、排數與同步時間被擠壓裁切 */
+@media (max-width: 1640px) {
+  :root {
+    --topbar-offset: 106px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 10px;
+    padding: 7px 12px;
+  }
+
+  .brand {
+    flex: 1 1 auto;
+    min-width: 280px;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .brand h1 {
+    font-size: 13.5px;
+  }
+
+  .subtitle {
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .kpi-strip {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .kpi-pill {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .top-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+  }
+
+  .top-actions .btn {
+    padding: 4px 9px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .top-actions {
+    justify-content: flex-start;
+  }
 }

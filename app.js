@@ -72,13 +72,20 @@ function getStationWorldPos(station) {
   return new THREE.Vector3(x, 0, z);
 }
 
+// 判斷該站點哪一支探頭位於「往後 25m」（南側）：
+// - B2 站現場與其餘四站相反：A1 (sensorIdx === 0) 在原位、A2 (sensorIdx === 1) 在往後 25 米
+// - 其餘核心四站（C12/D7/E12/F2）：2 號 (sensorIdx === 1) 留在原位、1 號 (sensorIdx === 0) 往後 25 米
+function isBackSensor(station, sensorIdx) {
+  if (!station.isCoreFive) return sensorIdx === 0;
+  if (station.id === 'B2') return sensorIdx === 1;
+  return sensorIdx === 0;
+}
+
 // 單支土壤偵測器獨立座標：
-// - 2 號儀器 (sensorIdx === 1，A2/B2/C2/D2/E2) 留在原本資料收集區原地
-// - 1 號儀器 (sensorIdx === 0，A1~E1) 往後（南側 +Z 方向）移動 25 米
 function getSensorWorldPos(station, sensorIdx) {
   const base = getStationWorldPos(station);
   if (station.isCoreFive) {
-    const zOffset = sensorIdx === 0 ? 25 : 0;
+    const zOffset = isBackSensor(station, sensorIdx) ? 25 : 0;
     return new THREE.Vector3(base.x, 0, base.z + zOffset);
   }
   // 對照組兩支錯開 6 米
@@ -1279,7 +1286,7 @@ function buildSensorObjects() {
     station.sensors.forEach((sensor, sensorIdx) => {
       const pos = getSensorWorldPos(station, sensorIdx);
       const visKey = `${station.id}_${sensorIdx}`;
-      const isBackProbe = sensorIdx === 0; // 1 號儀器往後移動 25m；2 號儀器留在原地
+      const isBackProbe = isBackSensor(station, sensorIdx); // 核心站點區分原位與往後 25m（B2 為 A1 原位／A2 往後 25m）
       const group = new THREE.Group();
       group.position.copy(pos);
 
@@ -1494,7 +1501,7 @@ function updateAllVisuals(options = {}) {
       vis.beam.visible = sm.valid && sm.status === 'critical';
 
       vis.div.className = `label-3d ${sm.status}`;
-      const posTag = station.isCoreFive ? (sensorIdx === 0 ? '+25m' : '原位') : (sensorIdx === 0 ? '探頭1' : '探頭2');
+      const posTag = station.isCoreFive ? (isBackSensor(station, sensorIdx) ? '+25m' : '原位') : (sensorIdx === 0 ? '探頭1' : '探頭2');
       const shortName = sensor.name.replace(/^狼尾草土壤|^樹薯土壤|^樹薯對照組土壤/, '') || `${sensorIdx + 1}號`;
 
       if (!sm.valid) {
@@ -2518,7 +2525,7 @@ function renderDetailPanel() {
 
   const sensorsHtml = station.sensors.map((s, idx) => {
     const valid = isSensorValid(s);
-    const posLabel = station.isCoreFive ? (idx === 0 ? '往後 25m' : '原位') : (idx === 0 ? '探頭 1' : '探頭 2');
+    const posLabel = station.isCoreFive ? (isBackSensor(station, idx) ? '往後 25m' : '原位') : (idx === 0 ? '探頭 1' : '探頭 2');
     const mColor = !valid ? '#64748b' : (s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d'));
     const mText = valid ? `${s.moisture.toFixed(1)}%` : '離線';
     return `
@@ -2650,7 +2657,8 @@ function selectStation(stationId, shouldFly = false, sensorIdx = null) {
   if (shouldFly) {
     const station = state.stations.find(s => s.id === stationId);
     if (station) {
-      const targetIdx = (sensorIdx !== null && sensorIdx !== undefined) ? sensorIdx : 1;
+      const defaultFrontIdx = station.id === 'B2' ? 0 : 1;
+      const targetIdx = (sensorIdx !== null && sensorIdx !== undefined) ? sensorIdx : defaultFrontIdx;
       const p = getSensorWorldPos(station, targetIdx);
       flyCameraTo(new THREE.Vector3(p.x + 12, 26, p.z + 26), new THREE.Vector3(p.x, 1.5, p.z));
     }
@@ -3272,7 +3280,23 @@ function animate() {
   labelRenderer.render(scene, camera);
 }
 
+function setupTopbarLayoutSync() {
+  const topbar = document.querySelector('.topbar');
+  if (!topbar) return;
+  const syncOffset = () => {
+    const rect = topbar.getBoundingClientRect();
+    const offset = Math.max(66, Math.ceil(rect.bottom + 8));
+    document.documentElement.style.setProperty('--topbar-offset', `${offset}px`);
+  };
+  syncOffset();
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncOffset).observe(topbar);
+  }
+  window.addEventListener('resize', syncOffset);
+}
+
 async function bootstrap() {
+  setupTopbarLayoutSync();
   // 僅於本機環境偵測即時同步 API，避免 GitHub Pages 產生多餘的 404 紀錄
   const isLocalHost = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
   if (isLocalHost) {
