@@ -96,6 +96,8 @@ function getSensorWorldPos(station, sensorIdx) {
 // ============================================================
 // 2. 全域狀態管理
 // ============================================================
+const CLOUD_LIVE_API_BASE = 'https://dalin-solar-live-sync.shaowei711211.workers.dev';
+
 let rawSnapshot = null;
 let trackerMapping = null;
 let rawTrackerSnapshot = null;
@@ -108,6 +110,7 @@ let state = {
   selectedTrackerKey: null,
   liveSyncAvailable: false,
   sepvLiveSyncAvailable: false,
+  liveSyncApiBase: '',
   metricMode: 'minMoisture', // minMoisture | avgMoisture | temp | ec
   criticalThreshold: 12,
   warningThreshold: 18,
@@ -2791,7 +2794,7 @@ async function fetchLatestStaticTrackers() {
 
 async function triggerSepvSyncOnly() {
   if (state.sepvLiveSyncAvailable) {
-    const res = await fetch('/api/sync-trackers', { method: 'POST' });
+    const res = await fetch(`${state.liveSyncApiBase}/api/sync-trackers`, { method: 'POST' });
     const payload = await res.json();
     if (!res.ok || !payload.ok || !payload.data) {
       throw new Error(payload.error || `HTTP ${res.status}`);
@@ -2809,12 +2812,46 @@ async function triggerSepvSyncOnly() {
   return rawTrackerSnapshot;
 }
 
+async function applyLiveSyncPayload(payload, { silent = false } = {}) {
+  if (!payload || !payload.ok) return false;
+  let changed = false;
+  if (payload.data) {
+    rawSnapshot = payload.data;
+    state.stations = structuredClone(rawSnapshot.stations);
+    state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    changed = true;
+  }
+  if (payload.trackers) {
+    rawTrackerSnapshot = payload.trackers;
+    if (!silent || state.trackerPreset === 'live') {
+      state.trackerPreset = 'live';
+      loadTrackersFromSnapshot(rawTrackerSnapshot);
+      syncTrackerModeButtons();
+    }
+    changed = true;
+  }
+  if (changed) updateAllVisuals();
+  return changed;
+}
+
+async function fetchLiveSyncSilent() {
+  if (!state.liveSyncAvailable) return false;
+  try {
+    const res = await fetch(`${state.liveSyncApiBase}/api/sync`, { method: 'POST' });
+    if (!res.ok) return false;
+    const payload = await res.json();
+    return await applyLiveSyncPayload(payload, { silent: true });
+  } catch {
+    return false;
+  }
+}
+
 async function triggerLiveSync() {
   const btn = document.getElementById('btn-sync-live');
   if (!btn || btn.disabled) return;
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = '⏳ 同步中...';
+  btn.textContent = '⏳ 即時抓取中...';
 
   try {
     let freshSnapshot = null;
@@ -2822,8 +2859,8 @@ async function triggerLiveSync() {
     let modeLabel = '';
 
     if (state.liveSyncAvailable) {
-      // 本機 server.js 模式：直接即時登入 3 套 Webduino 系統 + SEPV 追日監控抓最新資料
-      const res = await fetch('/api/sync', { method: 'POST' });
+      // 本機 server.js 或 Cloudflare Workers 雲端代理：3 秒內即時登入 3 套樂農 + SEPV 追日監控
+      const res = await fetch(`${state.liveSyncApiBase}/api/sync`, { method: 'POST' });
       const payload = await res.json();
       if (!res.ok || !payload.ok) {
         throw new Error(payload.error || `HTTP ${res.status}`);
@@ -2833,9 +2870,10 @@ async function triggerLiveSync() {
       const r = payload.report || {};
       const okCount = [r.agrikit?.ok, r.b1Pro?.ok, r.ctrlPro?.ok].filter(Boolean).length;
       const sepvTxt = r.sepv?.ok ? `｜SEPV 追日 ${r.sepv.count} 座 (${r.sepv.capturedAt})` : '';
-      modeLabel = `已即時同步 ${okCount}/3 樂農系統${sepvTxt}`;
+      const srcTag = state.liveSyncApiBase ? '雲端即時' : '本機即時';
+      modeLabel = `${srcTag}同步 ${okCount}/3 樂農系統${sepvTxt}`;
     } else {
-      // GitHub Pages 靜態模式：直接讀取 main 分支最新的 sensors.json 與 trackers.json
+      // 備援模式：直接讀取 main 分支最新的 sensors.json 與 trackers.json
       const [sRes, tRes] = await Promise.allSettled([
         fetchLatestStaticSensors(),
         fetchLatestStaticTrackers()
@@ -3297,7 +3335,7 @@ function setupTopbarLayoutSync() {
 
 async function bootstrap() {
   setupTopbarLayoutSync();
-  // 僅於本機環境偵測即時同步 API，避免 GitHub Pages 產生多餘的 404 紀錄
+  // 本機優先使用 server.js 即時 API；線上 GitHub Pages 自動改走 Cloudflare Workers 即時代理
   const isLocalHost = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
   if (isLocalHost) {
     try {
@@ -3306,8 +3344,14 @@ async function bootstrap() {
         const cap = await capRes.json();
         state.liveSyncAvailable = Boolean(cap.liveSync);
         state.sepvLiveSyncAvailable = Boolean(cap.sepvLiveSync);
+        state.liveSyncApiBase = '';
       }
     } catch {}
+  }
+  if (!state.liveSyncAvailable && CLOUD_LIVE_API_BASE) {
+    state.liveSyncAvailable = true;
+    state.sepvLiveSyncAvailable = true;
+    state.liveSyncApiBase = CLOUD_LIVE_API_BASE;
   }
 
   const [sensorData, mapRes, trackerRes] = await Promise.allSettled([
@@ -3336,30 +3380,15 @@ async function bootstrap() {
   updateAllVisuals();
   animate();
 
-  // GitHub Pages 雲端模式每 5 分鐘自動靜默刷新最新數據（同事開著監控螢幕免手動按 F5）
-  if (!state.liveSyncAvailable) {
-    setInterval(async () => {
-      try {
-        const [latestSensors, latestTrackers] = await Promise.allSettled([
-          fetchLatestStaticSensors(),
-          fetchLatestStaticTrackers()
-        ]);
-        let changed = false;
-        if (latestSensors.status === 'fulfilled' && latestSensors.value?.capturedAt && latestSensors.value.capturedAt !== rawSnapshot?.capturedAt) {
-          rawSnapshot = latestSensors.value;
-          state.stations = structuredClone(rawSnapshot.stations);
-          state.environmentStations = structuredClone(rawSnapshot.environmentStations);
-          changed = true;
-        }
-        if (latestTrackers.status === 'fulfilled' && latestTrackers.value?.capturedAt && latestTrackers.value.capturedAt !== rawTrackerSnapshot?.capturedAt) {
-          rawTrackerSnapshot = latestTrackers.value;
-          if (state.trackerPreset === 'live') {
-            loadTrackersFromSnapshot(rawTrackerSnapshot);
-          }
-          changed = true;
-        }
-        if (changed) updateAllVisuals();
-      } catch {}
+  // 雲端開啟網頁後立刻於背景拉取一次 Cloudflare Workers 當下即時數據，並每 5 分鐘自動刷新
+  if (state.liveSyncApiBase) {
+    fetchLiveSyncSilent().then((updated) => {
+      if (updated) {
+        showToast(`⚡ 已自動更新至即時數據（土濕 ${rawSnapshot?.capturedAt || '--'} ｜ 追日 ${rawTrackerSnapshot?.capturedAt || '--'}）`);
+      }
+    });
+    setInterval(() => {
+      fetchLiveSyncSilent();
     }, 5 * 60 * 1000);
   }
 }
