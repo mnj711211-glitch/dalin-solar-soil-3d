@@ -365,6 +365,10 @@ html, body, #app {
   border-left: 4px solid var(--healthy);
 }
 
+.station-card.status-offline {
+  border-left: 4px solid #94a3b8;
+}
+
 .station-top {
   display: flex;
   align-items: center;
@@ -399,6 +403,7 @@ html, body, #app {
 .status-chip.critical { background: #fee2e2; color: #b91c1c; }
 .status-chip.warning { background: #fef3c7; color: #b45309; }
 .status-chip.healthy { background: #dcfce7; color: #15803d; }
+.status-chip.offline { background: #e2e8f0; color: #475569; }
 
 .station-metrics {
   display: flex;
@@ -577,6 +582,12 @@ input[type="range"] {
   color: #166534;
 }
 
+.advice-box.offline {
+  background: #f1f5f9;
+  border: 1px solid rgba(100, 116, 139, 0.38);
+  color: #334155;
+}
+
 .sensor-subcard {
   background: #f8fafc;
   border: 1px solid var(--border);
@@ -679,6 +690,12 @@ input[type="range"] {
   border-color: #16a34a;
   background: rgba(240, 253, 244, 0.96);
   color: #166534;
+}
+
+.label-3d.offline {
+  border-color: #94a3b8;
+  background: rgba(241, 245, 249, 0.92);
+  color: #475569;
 }
 
 .label-3d.env-label {

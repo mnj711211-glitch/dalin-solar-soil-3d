@@ -72,6 +72,20 @@ function getStationWorldPos(station) {
   return new THREE.Vector3(x, 0, z);
 }
 
+// 單支土壤偵測器獨立座標：
+// - 2 號儀器 (sensorIdx === 1，A2/B2/C2/D2/E2) 留在原本資料收集區原地
+// - 1 號儀器 (sensorIdx === 0，A1~E1) 往後（南側 +Z 方向）移動 25 米
+function getSensorWorldPos(station, sensorIdx) {
+  const base = getStationWorldPos(station);
+  if (station.isCoreFive) {
+    const zOffset = sensorIdx === 0 ? 25 : 0;
+    return new THREE.Vector3(base.x, 0, base.z + zOffset);
+  }
+  // 對照組兩支錯開 6 米
+  const ctrlOffset = sensorIdx === 0 ? 6 : 0;
+  return new THREE.Vector3(base.x, 0, base.z + ctrlOffset);
+}
+
 // ============================================================
 // 2. 全域狀態管理
 // ============================================================
@@ -122,12 +136,78 @@ let clickableMeshes = [];
 let cameraAnim = null;
 
 // ============================================================
-// 3. 指標計算與顏色對應
+// 3. 指標計算與顏色對應（排除離線歸零 0/0/0 感測器，避免誤報急需補水）
 // ============================================================
+function isSensorValid(s) {
+  if (!s) return false;
+  const m = Number(s.moisture);
+  const t = Number(s.temp);
+  const e = Number(s.ec);
+  // 溫濕電導三者同時為 0 代表感測器離線或尚未回傳有效數值
+  if (m === 0 && t === 0 && e === 0) return false;
+  return Number.isFinite(m);
+}
+
+function getSingleSensorMetrics(s) {
+  if (!isSensorValid(s)) {
+    return {
+      valid: false,
+      moisture: 0,
+      temp: 0,
+      ec: 0,
+      status: 'offline',
+      statusLabel: '離線／無數值',
+      displayValue: null,
+      unit: ''
+    };
+  }
+  const moisture = Number(s.moisture);
+  const temp = Number(s.temp);
+  const ec = Number(s.ec);
+  let status = 'healthy';
+  let statusLabel = '水分充足';
+  if (moisture < state.criticalThreshold) {
+    status = 'critical';
+    statusLabel = '急需補水';
+  } else if (moisture < state.warningThreshold) {
+    status = 'warning';
+    statusLabel = '建議補水';
+  }
+  let displayValue = moisture;
+  let unit = '%';
+  if (state.metricMode === 'temp') {
+    displayValue = temp;
+    unit = '°C';
+  } else if (state.metricMode === 'ec') {
+    displayValue = ec;
+    unit = 'ms/cm';
+  }
+  return { valid: true, moisture, temp, ec, status, statusLabel, displayValue, unit };
+}
+
 function getStationMetrics(station) {
-  const moistures = station.sensors.map(s => Number(s.moisture));
-  const temps = station.sensors.map(s => Number(s.temp));
-  const ecs = station.sensors.map(s => Number(s.ec));
+  const validSensors = station.sensors.filter(isSensorValid);
+  const offlineCount = station.sensors.length - validSensors.length;
+
+  if (validSensors.length === 0) {
+    return {
+      validCount: 0,
+      offlineCount,
+      minMoisture: 0,
+      avgMoisture: 0,
+      maxTemp: 0,
+      avgTemp: 0,
+      avgEc: 0,
+      status: 'offline',
+      statusLabel: '設備離線',
+      displayValue: 0,
+      unit: '%'
+    };
+  }
+
+  const moistures = validSensors.map(s => Number(s.moisture));
+  const temps = validSensors.map(s => Number(s.temp));
+  const ecs = validSensors.map(s => Number(s.ec));
   const minMoisture = Math.min(...moistures);
   const avgMoisture = moistures.reduce((a, b) => a + b, 0) / moistures.length;
   const maxTemp = Math.max(...temps);
@@ -158,7 +238,19 @@ function getStationMetrics(station) {
     unit = 'ms/cm';
   }
 
-  return { minMoisture, avgMoisture, maxTemp, avgTemp, avgEc, status, statusLabel, displayValue, unit };
+  return {
+    validCount: validSensors.length,
+    offlineCount,
+    minMoisture,
+    avgMoisture,
+    maxTemp,
+    avgTemp,
+    avgEc,
+    status,
+    statusLabel,
+    displayValue,
+    unit
+  };
 }
 
 function lerpColorRGB(c1, c2, t) {
@@ -196,6 +288,7 @@ function valueToHeatRGB(val) {
 function statusToHex(status) {
   if (status === 'critical') return 0xef4444;
   if (status === 'warning') return 0xf59e0b;
+  if (status === 'offline') return 0x94a3b8;
   return 0x22c55e;
 }
 
@@ -339,7 +432,7 @@ function initScene() {
     if (state.showSoilSensors) {
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0 && hits[0].object.userData.stationId) {
-        selectStation(hits[0].object.userData.stationId, true);
+        selectStation(hits[0].object.userData.stationId, true, hits[0].object.userData.sensorIdx);
         return;
       }
     }
@@ -550,18 +643,18 @@ function addWaterwayLabel(text, x, z, rotZ = 0, width = 16, height = 3.8) {
 }
 
 function buildFarmlandTrees() {
-  // 依 Google Maps 衛星圖配置：沿鹿掘溝兩岸堤防、旱知溪南岸及案場西／北外圍樹叢（絕不落入河道內）
+  // 依廣角衛星圖配置：沿鹿掘溝湖岸堤防、細長旱知溪南岸及案場西／北外圍樹叢（絕不落入湖泊或溪道內）
   const treeSpots = [
-    // 鹿掘溝西岸（案場右側河岸樹帶，含河灣醒目大樹）
-    [66, -24, 1.35], [61, -15, 1.4], [56, -7, 1.25], [52, 2, 1.15],
-    [47, 14, 1.75], // 衛星圖鹿掘溝彎道旁標誌性大圓樹冠
-    [43, 21, 1.2], [35, 30, 1.25], [27, 40, 1.3], [16, 46, 1.35], [6, 44, 1.25],
-    // 鹿掘溝東岸（對岸綠地樹叢）
-    [104, -30, 1.4], [100, -14, 1.35], [106, 2, 1.3], [92, 46, 1.45], [80, 56, 1.3], [68, 66, 1.35],
-    // 旱知溪南岸（案場下方溪岸對面樹叢）
-    [-76, 44, 1.3], [-58, 52, 1.35], [-40, 58, 1.25], [-20, 66, 1.2], [-4, 70, 1.3],
+    // 鹿掘溝西岸（案場右側湖岸樹帶，含河灣醒目大樹）
+    [64, -30, 1.3], [59, -18, 1.35], [55, -8, 1.2], [51, 2, 1.15],
+    [45, 13, 1.65], // 衛星圖鹿掘溝彎道旁標誌性大圓樹冠
+    [40, 21, 1.15], [32, 31, 1.2], [23, 41, 1.25], [14, 46, 1.2], [6, 44, 1.15],
+    // 鹿掘溝東岸（寬闊湖泊對岸樹林）
+    [98, -36, 1.4], [104, -14, 1.35], [116, 10, 1.35], [114, 34, 1.4], [84, 58, 1.45], [74, 82, 1.4], [68, 108, 1.35],
+    // 旱知溪南岸（細長小溪對岸樹叢與大林育菁親水公園綠意）
+    [-92, 26, 1.25], [-70, 36, 1.3], [-48, 44, 1.25], [-26, 52, 1.2], [-6, 62, 1.25],
     // 西側與北側外圍田埂零星防風林
-    [-68, 12, 1.25], [-72, -8, 1.2], [-68, -26, 1.35], [-60, -40, 1.2]
+    [-68, 8, 1.25], [-72, -10, 1.2], [-68, -28, 1.35], [-60, -42, 1.2]
   ];
 
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.6, 6);
@@ -682,10 +775,10 @@ function buildEnvironmentGround() {
     metalness: 0.16
   });
 
-  // 1. 右側（東／東南側）：「鹿掘溝」（寬闊主河道＋右側支流，對齊衛星圖真實走向）
+  // 1. 右側（東／東南側）：「鹿掘溝」（依紅框衛星圖真實寬闊湖泊比例：北端窄入水口、中段東灣外凸、南段寬闊滯洪湖面）
   const lujuePts = [
-    [86, -68], [74, -36], [62, -12], [55, 2], [46, 17], [34, 34], [22, 50], [11, 66], [-4, 92],
-    [32, 92], [48, 66], [64, 46], [82, 32], [128, 44], [128, 22], [90, 8], [98, -18], [114, -68]
+    [72, -52], [65, -34], [58, -16], [53, -2], [46, 12], [35, 28], [24, 44], [18, 56], [10, 74], [0, 92],
+    [18, 108], [46, 118], [62, 104], [60, 82], [68, 56], [82, 38], [108, 32], [112, 18], [94, 6], [96, -12], [86, -34], [84, -52]
   ];
   const lujueShape = new THREE.Shape();
   lujueShape.moveTo(lujuePts[0][0], -lujuePts[0][1]);
@@ -698,10 +791,10 @@ function buildEnvironmentGround() {
   lujueMesh.position.y = -0.08;
   scene.add(lujueMesh);
 
-  // 2. 下方（西南／南側）：「旱知溪」（自西側斜流向東南，於案場下方匯入鹿掘溝）
+  // 2. 下方（西南／南側）：「旱知溪」（依紅框比例為細長小溪，寬度僅約 5m，遠窄於右側鹿掘溝湖泊）
   const hanzhiPts = [
-    [-125, 10], [-82, 24], [-54, 35], [-26, 46], [-4, 53], [18, 56],
-    [14, 70], [-10, 65], [-32, 57], [-58, 46], [-86, 35], [-125, 21]
+    [-135, -4], [-96, 13], [-60, 28], [-26, 41], [2, 49], [22, 53],
+    [19, 59], [-1, 54.5], [-29, 46], [-63, 33], [-99, 18], [-135, 1.5]
   ];
   const hanzhiShape = new THREE.Shape();
   hanzhiShape.moveTo(hanzhiPts[0][0], -hanzhiPts[0][1]);
@@ -714,20 +807,19 @@ function buildEnvironmentGround() {
   hanzhiMesh.position.y = -0.07;
   scene.add(hanzhiMesh);
 
-  // 旱知溪跌水工／攔水壩白色水花線（對應衛星圖底部溪面斜向白條）
+  // 旱知溪細溪跌水工白條（配合 5m 細長溪寬）
   const weirMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
-  [-18, -14].forEach((wx, i) => {
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 11.5), weirMat);
+  [-12, -9].forEach((wx, i) => {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 5.0), weirMat);
     bar.rotation.x = -Math.PI / 2;
-    bar.rotation.z = 0.25;
-    bar.position.set(wx, -0.05, 55 + i * 1.4);
+    bar.rotation.z = 0.28;
+    bar.position.set(wx, -0.05, 48 + i * 0.9);
     scene.add(bar);
   });
 
-  // 河道名稱水標（鹿掘溝 × 2、旱知溪 × 1，對應衛星圖標註位置）
-  addWaterwayLabel('💧 鹿掘溝', 60, 26, 0.85, 16, 3.8);
-  addWaterwayLabel('💧 鹿掘溝', 98, 22, -0.35, 15, 3.6);
-  addWaterwayLabel('💧 旱知溪', -44, 44, -0.38, 16, 3.8);
+  // 鹿掘溝湖面與細長旱知溪水標
+  addWaterwayLabel('💧 鹿掘溝（湖泊）', 50, 56, 0.92, 20, 4.4);
+  addWaterwayLabel('💧 旱知溪', -48, 36, -0.38, 12.5, 2.9);
 
   // 東北角聚落農舍（對應衛星圖右上角「大林農電共生試驗案場」旁鐵皮農舍）
   const neShed = new THREE.Group();
@@ -742,7 +834,7 @@ function buildEnvironmentGround() {
   );
   roof1.position.set(0, 3.75, 0);
   neShed.add(shed1, roof1);
-  neShed.position.set(74, 0, -40);
+  neShed.position.set(56, 0, -40);
   neShed.rotation.y = 0.42;
   scene.add(neShed);
 
@@ -1101,14 +1193,24 @@ function redrawHeatmap() {
   const imgData = heatmapCtx.createImageData(W, H);
   const data = imgData.data;
 
-  // 核心 5 站進行 IDW 空間插值（若開啟對照組，對照組僅作為獨立小圓，不拉歪陣列內部熱區）
-  const corePoints = state.stations
+  // 以核心 5 區內所有「有效（非離線歸零）」的獨立感測器座標（2號原位、1號往後25m）進行 IDW 空間插值
+  const corePoints = [];
+  state.stations
     .filter(st => st.isCoreFive)
-    .map(st => {
-      const pos = getStationWorldPos(st);
-      const m = getStationMetrics(st);
-      return { x: pos.x, z: pos.z, val: m.displayValue };
+    .forEach(st => {
+      st.sensors.forEach((s, idx) => {
+        const sm = getSingleSensorMetrics(s);
+        if (!sm.valid) return;
+        const pos = getSensorWorldPos(st, idx);
+        corePoints.push({ x: pos.x, z: pos.z, val: sm.displayValue });
+      });
     });
+
+  if (corePoints.length === 0) {
+    heatmapCtx.clearRect(0, 0, W, H);
+    heatmapTexture.needsUpdate = true;
+    return;
+  }
 
   const minX = FIELD_BOUNDS.minX;
   const maxX = FIELD_BOUNDS.maxX;
@@ -1158,7 +1260,7 @@ function redrawHeatmap() {
 }
 
 // ============================================================
-// 6. 3D 土壤感測站與氣象站標記（含缺水脈衝波紋與浮動標籤）
+// 6. 3D 土壤感測站與氣象站標記（每組兩支獨立立桿：2 號原位、1 號往後 25m）
 // ============================================================
 function buildSensorObjects() {
   // 清除舊物件
@@ -1170,100 +1272,119 @@ function buildSensorObjects() {
   clickableMeshes = [];
 
   state.stations.forEach((station) => {
-    const pos = getStationWorldPos(station);
-    const group = new THREE.Group();
-    group.position.copy(pos);
+    // 錯落設定各站前排（2號原位）與後排（1號 +25m）標籤高度，避免視角重疊
+    const frontHeights = { F2: 6.2, E12: 14.5, D7: 6.2, C12: 14.5, B2: 6.2, CTRL: 14.5 };
+    const backHeights  = { F2: 13.0, E12: 6.2, D7: 13.0, C12: 6.2, B2: 13.0, CTRL: 7.5 };
 
-    // 地面影響圈與脈衝警示環
-    const baseRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.1, 2.7, 36),
-      new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-    );
-    baseRing.rotation.x = -Math.PI / 2;
-    baseRing.position.y = 0.25;
-    group.add(baseRing);
+    station.sensors.forEach((sensor, sensorIdx) => {
+      const pos = getSensorWorldPos(station, sensorIdx);
+      const visKey = `${station.id}_${sensorIdx}`;
+      const isBackProbe = sensorIdx === 0; // 1 號儀器往後移動 25m；2 號儀器留在原地
+      const group = new THREE.Group();
+      group.position.copy(pos);
 
-    const pulseRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.8, 3.35, 36),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
-    );
-    pulseRing.rotation.x = -Math.PI / 2;
-    pulseRing.position.y = 0.24;
-    group.add(pulseRing);
-
-    // IoT 感測立桿 + 太陽能小主機箱
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.16, 4.4, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 })
-    );
-    pole.position.y = 2.2;
-    pole.castShadow = true;
-    group.add(pole);
-
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 1.05, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
-    );
-    box.position.y = 3.5;
-    box.castShadow = true;
-    group.add(box);
-
-    // 頂端狀態光球 + 垂直光柱（穿透光電板也能一眼辨識）
-    const beaconMat = new THREE.MeshStandardMaterial({
-      color: 0x22c55e,
-      emissive: 0x22c55e,
-      emissiveIntensity: 0.85
-    });
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.68, 20, 20), beaconMat);
-    beacon.position.y = 4.95;
-    group.add(beacon);
-
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: 0xef4444,
-      transparent: true,
-      opacity: 0.25,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 1.4, 9.5, 16, 1, true), beamMat);
-    beam.position.y = 4.75;
-    group.add(beam);
-
-    // 透明加大點擊碰撞體
-    const hitArea = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 2.6, 7.5, 12),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitArea.position.y = 3.6;
-    hitArea.userData.stationId = station.id;
-    group.add(hitArea);
-    clickableMeshes.push(hitArea);
-
-    // 錯落設定各站標籤高度，確保 5 大核心點位在任何視角都不互相遮擋
-    const labelHeights = { F2: 5.8, E12: 16.5, D7: 5.8, C12: 16.5, B2: 5.8, CTRL: 15.5 };
-    const labelY = labelHeights[station.id] || 7.0;
-    if (labelY > 7.5) {
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.05, labelY - 4.9, 6),
-        new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 })
+      // 地面影響圈與脈衝警示環
+      const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.85, 2.4, 36),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
       );
-      stem.position.y = 4.9 + (labelY - 4.9) / 2;
-      group.add(stem);
-    }
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.y = 0.25;
+      group.add(baseRing);
 
-    // 浮動 HTML 標籤
-    const div = document.createElement('div');
-    div.className = 'label-3d';
-    div.addEventListener('click', (e) => {
-      e.stopPropagation();
-      selectStation(station.id, true);
+      const pulseRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.5, 3.0, 36),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      );
+      pulseRing.rotation.x = -Math.PI / 2;
+      pulseRing.position.y = 0.24;
+      group.add(pulseRing);
+
+      // IoT 感測立桿 + 小主機箱（2 號主收集箱稍大、1 號遠端探桿精巧清晰）
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.15, 4.3, 10),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.35 })
+      );
+      pole.position.y = 2.15;
+      pole.castShadow = true;
+      group.add(pole);
+
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(isBackProbe ? 0.72 : 0.9, isBackProbe ? 0.85 : 1.05, 0.6),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+      );
+      box.position.y = 3.45;
+      box.castShadow = true;
+      group.add(box);
+
+      // 頂端狀態光球 + 垂直光柱
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: 0x22c55e,
+        emissive: 0x22c55e,
+        emissiveIntensity: 0.82
+      });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 18), beaconMat);
+      beacon.position.y = 4.8;
+      group.add(beacon);
+
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.24,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 1.25, 9.0, 16, 1, true), beamMat);
+      beam.position.y = 4.5;
+      group.add(beam);
+
+      // 透明加大點擊碰撞體
+      const hitArea = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.4, 2.4, 7.2, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitArea.position.y = 3.6;
+      hitArea.userData.stationId = station.id;
+      hitArea.userData.sensorIdx = sensorIdx;
+      group.add(hitArea);
+      clickableMeshes.push(hitArea);
+
+      const labelY = (isBackProbe ? backHeights[station.id] : frontHeights[station.id]) || 7.0;
+      if (labelY > 7.5) {
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, labelY - 4.8, 6),
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.55 })
+        );
+        stem.position.y = 4.8 + (labelY - 4.8) / 2;
+        group.add(stem);
+      }
+
+      // 浮動 HTML 標籤
+      const div = document.createElement('div');
+      div.className = 'label-3d';
+      div.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectStation(station.id, true, sensorIdx);
+      });
+      const label = new CSS2DObject(div);
+      label.position.set(0, labelY, 0);
+      group.add(label);
+
+      scene.add(group);
+      stationVisuals.set(visKey, {
+        group,
+        baseRing,
+        pulseRing,
+        beacon,
+        beaconMat,
+        beam,
+        beamMat,
+        label,
+        div,
+        stationId: station.id,
+        sensorIdx
+      });
     });
-    const label = new CSS2DObject(div);
-    label.position.set(0, labelY, 0);
-    group.add(label);
-
-    scene.add(group);
-    stationVisuals.set(station.id, { group, baseRing, pulseRing, beacon, beaconMat, beam, beamMat, label, div, station });
   });
 
   // 建立 B1 氣象站與對照組光度計標籤
@@ -1345,42 +1466,57 @@ function updateAllVisuals(options = {}) {
 
   state.stations.forEach((station) => {
     const m = getStationMetrics(station);
-    const vis = stationVisuals.get(station.id);
-    if (!vis) return;
-
-    const visible = state.showSoilSensors && (station.isCoreFive || state.showControlGroup);
-    vis.group.visible = visible;
-    vis.label.visible = visible && state.showLabels;
-
     if (station.isCoreFive) {
       if (m.status === 'critical') cCrit++;
       else if (m.status === 'warning') cWarn++;
-      else cHealthy++;
+      else if (m.status === 'healthy') cHealthy++;
     }
 
-    const hex = statusToHex(m.status);
-    vis.baseRing.material.color.setHex(hex);
-    vis.beaconMat.color.setHex(hex);
-    vis.beaconMat.emissive.setHex(hex);
-    vis.pulseRing.material.color.setHex(hex);
-    vis.beamMat.color.setHex(hex);
+    station.sensors.forEach((sensor, sensorIdx) => {
+      const vis = stationVisuals.get(`${station.id}_${sensorIdx}`);
+      if (!vis) return;
 
-    // 只有缺水或偏乾時顯示顯眼警示光柱與波紋
-    vis.pulseRing.visible = m.status !== 'healthy';
-    vis.beam.visible = m.status === 'critical';
+      const sm = getSingleSensorMetrics(sensor);
+      const visible = state.showSoilSensors && (station.isCoreFive || state.showControlGroup);
+      vis.group.visible = visible;
+      vis.label.visible = visible && state.showLabels;
 
-    vis.div.className = `label-3d ${m.status}`;
-    const icon = m.status === 'critical' ? '🚨' : (m.status === 'warning' ? '⚠️' : '✅');
-    const valStr = state.metricMode === 'ec' ? m.displayValue.toFixed(2) : m.displayValue.toFixed(1);
-    const subText = (state.metricMode === 'minMoisture' || state.metricMode === 'avgMoisture')
-      ? m.statusLabel
-      : `土濕 ${m.minMoisture.toFixed(1)}%`;
+      const hex = statusToHex(sm.status);
+      vis.baseRing.material.color.setHex(hex);
+      vis.beaconMat.color.setHex(hex);
+      vis.beaconMat.emissive.setHex(hex);
+      vis.beaconMat.emissiveIntensity = sm.valid ? 0.82 : 0.2;
+      vis.pulseRing.material.color.setHex(hex);
+      vis.beamMat.color.setHex(hex);
 
-    vis.div.innerHTML = `
-      <div class="l-title">${icon} ${station.id} ${station.crop}</div>
-      <div class="l-val">${valStr} ${m.unit}</div>
-      <div class="l-sub">${subText}</div>
-    `;
+      // 只有「有效且缺水／偏乾」才顯示顯眼警示光柱與波紋；離線感測器絕不誤報紅光
+      vis.pulseRing.visible = sm.valid && sm.status !== 'healthy';
+      vis.beam.visible = sm.valid && sm.status === 'critical';
+
+      vis.div.className = `label-3d ${sm.status}`;
+      const posTag = station.isCoreFive ? (sensorIdx === 0 ? '+25m' : '原位') : (sensorIdx === 0 ? '探頭1' : '探頭2');
+      const shortName = sensor.name.replace(/^狼尾草土壤|^樹薯土壤|^樹薯對照組土壤/, '') || `${sensorIdx + 1}號`;
+
+      if (!sm.valid) {
+        vis.div.innerHTML = `
+          <div class="l-title">📡 ${station.id} ${shortName} (${posTag})</div>
+          <div class="l-val">離線</div>
+          <div class="l-sub">無有效數值</div>
+        `;
+      } else {
+        const icon = sm.status === 'critical' ? '🚨' : (sm.status === 'warning' ? '⚠️' : '✅');
+        const valStr = state.metricMode === 'ec' ? sm.displayValue.toFixed(2) : sm.displayValue.toFixed(1);
+        const subText = (state.metricMode === 'minMoisture' || state.metricMode === 'avgMoisture')
+          ? `${posTag} · ${sm.statusLabel}`
+          : `${posTag} · 土濕 ${sm.moisture.toFixed(1)}%`;
+
+        vis.div.innerHTML = `
+          <div class="l-title">${icon} ${station.id} ${shortName}</div>
+          <div class="l-val">${valStr} ${sm.unit}</div>
+          <div class="l-sub">${subText}</div>
+        `;
+      }
+    });
   });
 
   // 切換對照組與 B1 氣象站可見性（偵測器隱藏時一併隱藏氣象與光度立桿）
@@ -2313,16 +2449,23 @@ function renderStationList() {
   listEl.innerHTML = '';
 
   const visibleStations = state.stations.filter(s => s.isCoreFive || state.showControlGroup);
-  // 依缺水緊急程度排序（最需要補水的排最前面）
-  const sorted = [...visibleStations].sort((a, b) => getStationMetrics(a).minMoisture - getStationMetrics(b).minMoisture);
+  // 依缺水緊急程度排序（有效且最乾排最前面，離線排最後）
+  const sorted = [...visibleStations].sort((a, b) => {
+    const ma = getStationMetrics(a);
+    const mb = getStationMetrics(b);
+    if (ma.validCount === 0 && mb.validCount > 0) return 1;
+    if (mb.validCount === 0 && ma.validCount > 0) return -1;
+    return ma.minMoisture - mb.minMoisture;
+  });
 
   sorted.forEach(station => {
     const m = getStationMetrics(station);
     const card = document.createElement('div');
     card.className = `station-card status-${m.status} ${state.selectedStationId === station.id ? 'selected' : ''}`;
 
-    const barPct = Math.max(3, Math.min(100, (m.minMoisture / 32) * 100));
-    const barColor = m.status === 'critical' ? '#ef4444' : (m.status === 'warning' ? '#f59e0b' : '#22c55e');
+    const barPct = m.validCount > 0 ? Math.max(3, Math.min(100, (m.minMoisture / 32) * 100)) : 0;
+    const barColor = m.status === 'critical' ? '#ef4444' : (m.status === 'warning' ? '#f59e0b' : (m.status === 'offline' ? '#94a3b8' : '#22c55e'));
+    const fmtSensorMoist = (s) => isSensorValid(s) ? `<b>${Number(s.moisture).toFixed(1)}%</b>` : `<span style="color:#64748b">離線</span>`;
 
     card.innerHTML = `
       <div class="station-top">
@@ -2333,8 +2476,8 @@ function renderStationList() {
         <span class="status-chip ${m.status}">${m.statusLabel}</span>
       </div>
       <div class="station-metrics">
-        <span>💧 土濕：<b>${station.sensors[0].moisture}%</b> / <b>${station.sensors[1].moisture}%</b></span>
-        <span>🌡 ${m.avgTemp.toFixed(1)}°C</span>
+        <span>💧 土濕：${fmtSensorMoist(station.sensors[0])} / ${fmtSensorMoist(station.sensors[1])}</span>
+        <span>🌡 ${m.validCount > 0 ? `${m.avgTemp.toFixed(1)}°C` : '--'}</span>
       </div>
       <div class="station-bar">
         <div class="station-bar-fill" style="width:${barPct}%; background:${barColor}"></div>
@@ -2346,13 +2489,19 @@ function renderStationList() {
 }
 
 function buildStationAdviceHtml(station, m) {
+  const offNote = m.offlineCount > 0
+    ? `<br/><span style="font-size:11.5px;opacity:0.88;">📡 另偵測到 ${m.offlineCount} 支感測器離線（讀值 0/0/0），已自動排除以免誤報缺水。</span>`
+    : '';
+  if (m.status === 'offline') {
+    return `📡 <b>本區感測器目前離線</b>：兩支探頭皆無有效回傳數值，請檢修電源或 LoRa 訊號。`;
+  }
   if (m.status === 'critical') {
-    return `🚨 <b>急需補水警戒</b>：本區最低土壤含水率僅 <b>${m.minMoisture.toFixed(1)}%</b>（低於警戒值 ${state.criticalThreshold}%），建議優先開啟本排滴灌／噴灌補水，避免${station.crop}根系缺水受損。`;
+    return `🚨 <b>急需補水警戒</b>：本區有效最低土壤含水率僅 <b>${m.minMoisture.toFixed(1)}%</b>（低於警戒值 ${state.criticalThreshold}%），建議優先開啟本排滴灌／噴灌補水，避免${station.crop}根系缺水受損。${offNote}`;
   }
   if (m.status === 'warning') {
-    return `⚠️ <b>建議安排補水</b>：本區最低含水率為 <b>${m.minMoisture.toFixed(1)}%</b>（低於建議值 ${state.warningThreshold}%），可安排近期巡檢並適量補水。`;
+    return `⚠️ <b>建議安排補水</b>：本區有效最低含水率為 <b>${m.minMoisture.toFixed(1)}%</b>（低於建議值 ${state.warningThreshold}%），可安排近期巡檢並適量補水。${offNote}`;
   }
-  return `✅ <b>水分狀態良好</b>：本區雙感測點含水率皆維持在 <b>${m.minMoisture.toFixed(1)}%</b> 以上，暫無急迫補水需求。`;
+  return `✅ <b>水分狀態良好</b>：本區有效感測點含水率為 <b>${m.minMoisture.toFixed(1)}%</b>，暫無急迫補水需求。${offNote}`;
 }
 
 function renderDetailPanel() {
@@ -2367,25 +2516,30 @@ function renderDetailPanel() {
   document.getElementById('detail-title').textContent = `${station.id} ｜ ${station.groupName}`;
   const advice = buildStationAdviceHtml(station, m);
 
-  const sensorsHtml = station.sensors.map((s, idx) => `
+  const sensorsHtml = station.sensors.map((s, idx) => {
+    const valid = isSensorValid(s);
+    const posLabel = station.isCoreFive ? (idx === 0 ? '往後 25m' : '原位') : (idx === 0 ? '探頭 1' : '探頭 2');
+    const mColor = !valid ? '#64748b' : (s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d'));
+    const mText = valid ? `${s.moisture.toFixed(1)}%` : '離線';
+    return `
     <div class="sensor-subcard">
       <div class="sensor-subhead">
         <strong>${s.name}</strong>
-        <span class="ssid-tag">${s.ssid}</span>
+        <span class="ssid-tag">${posLabel} · ${s.ssid}</span>
       </div>
-      <div class="sensor-time">更新時間：${s.updatedAt}</div>
+      <div class="sensor-time">狀態：${valid ? (s.status || '線上') : '離線（無有效數值）'} ｜ 更新：${s.updatedAt}</div>
       <div class="sensor-grid">
         <div class="metric-box">
           <span>土壤濕度</span>
-          <strong class="sim-moisture-val" data-idx="${idx}" style="color:${s.moisture < state.criticalThreshold ? '#dc2626' : (s.moisture < state.warningThreshold ? '#d97706' : '#15803d')}">${s.moisture.toFixed(1)}%</strong>
+          <strong class="sim-moisture-val" data-idx="${idx}" style="color:${mColor}">${mText}</strong>
         </div>
         <div class="metric-box">
           <span>土壤溫度</span>
-          <strong>${s.temp.toFixed(1)}°C</strong>
+          <strong>${valid ? `${s.temp.toFixed(1)}°C` : '--'}</strong>
         </div>
         <div class="metric-box">
           <span>電導率 EC</span>
-          <strong>${s.ec.toFixed(2)}</strong>
+          <strong>${valid ? s.ec.toFixed(2) : '--'}</strong>
         </div>
       </div>
       <div class="slider-group" style="margin-bottom:0">
@@ -2396,7 +2550,8 @@ function renderDetailPanel() {
         <input type="range" class="sim-moisture-slider" data-idx="${idx}" min="0" max="40" step="0.5" value="${s.moisture}" />
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   const linkBtn = station.dashboardUrl
     ? `<a class="btn btn-ghost" style="display:block;text-align:center;text-decoration:none;width:100%;margin-top:6px;" href="${station.dashboardUrl}" target="_blank" rel="noopener noreferrer">🔗 開啟對照組小主機 Pro（${station.hostId || 'tb2952'}）</a>`
@@ -2484,7 +2639,7 @@ function flyCameraTo(pos, target) {
   };
 }
 
-function selectStation(stationId, shouldFly = false) {
+function selectStation(stationId, shouldFly = false, sensorIdx = null) {
   state.selectedEnvId = null;
   state.selectedTrackerKey = null;
   state.selectedStationId = stationId;
@@ -2495,8 +2650,9 @@ function selectStation(stationId, shouldFly = false) {
   if (shouldFly) {
     const station = state.stations.find(s => s.id === stationId);
     if (station) {
-      const p = getStationWorldPos(station);
-      flyCameraTo(new THREE.Vector3(p.x + 12, 24, p.z + 24), new THREE.Vector3(p.x, 1.5, p.z));
+      const targetIdx = (sensorIdx !== null && sensorIdx !== undefined) ? sensorIdx : 1;
+      const p = getSensorWorldPos(station, targetIdx);
+      flyCameraTo(new THREE.Vector3(p.x + 12, 26, p.z + 26), new THREE.Vector3(p.x, 1.5, p.z));
     }
   }
 }
