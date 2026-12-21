@@ -653,12 +653,8 @@ function addWaterwayLabel(text, x, z, rotZ = 0, width = 16, height = 3.8) {
 }
 
 function buildFarmlandTrees() {
-  // 依廣角衛星圖配置：沿鹿掘溝湖岸堤防、細長旱知溪南岸及案場西／北外圍樹叢（絕不落入湖泊或溪道內）
+  // 僅保留外圍遠岸樹叢（鹿掘溝對岸、旱知溪南岸與西／北遠端田埂），完全移除案場右側堤岸近距離樹木，避免任何視角遮擋太陽能模組
   const treeSpots = [
-    // 鹿掘溝西岸（案場右側湖岸樹帶，含河灣醒目大樹）
-    [64, -30, 1.3], [59, -18, 1.35], [55, -8, 1.2], [51, 2, 1.15],
-    [45, 13, 1.65], // 衛星圖鹿掘溝彎道旁標誌性大圓樹冠
-    [40, 21, 1.15], [32, 31, 1.2], [23, 41, 1.25], [14, 46, 1.2], [6, 44, 1.15],
     // 鹿掘溝東岸（寬闊湖泊對岸樹林）
     [98, -36, 1.4], [104, -14, 1.35], [116, 10, 1.35], [114, 34, 1.4], [84, 58, 1.45], [74, 82, 1.4], [68, 108, 1.35],
     // 旱知溪南岸（細長小溪對岸樹叢與大林育菁親水公園綠意）
@@ -1106,35 +1102,7 @@ function buildSolarTrackerArray() {
 }
 
 function buildLandmarks() {
-  // 追日監控藍色機房（對應空拍圖藍色小屋＋工程圖右側追日監控區）
-  const shedGroup = new THREE.Group();
-  const shedBody = new THREE.Mesh(
-    new THREE.BoxGeometry(4.2, 2.8, 6.2),
-    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.2 })
-  );
-  shedBody.position.y = 1.4;
-  shedBody.castShadow = true;
-  shedGroup.add(shedBody);
-
-  const shedRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(4.6, 0.25, 6.6),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.5, roughness: 0.4 })
-  );
-  shedRoof.position.y = 2.9;
-  shedGroup.add(shedRoof);
-
-  shedGroup.position.set(50.5, 0, -10.5);
-  scene.add(shedGroup);
-
-  // 機房浮動標籤
-  const shedDiv = document.createElement('div');
-  shedDiv.className = 'label-3d env-label';
-  shedDiv.style.pointerEvents = 'none';
-  shedDiv.innerHTML = `<div class="l-title">🏠 追日監控機房</div><div class="l-sub">台電電桿 / 併網箱</div>`;
-  const shedLabel = new CSS2DObject(shedDiv);
-  shedLabel.position.set(50.5, 4.3, -10.5);
-  scene.add(shedLabel);
-  envVisuals.push({ group: shedGroup, label: shedLabel, alwaysVisible: true });
+  // 已依需求移除最右側藍色「追日監控機房」與標籤，避免遮擋第 1～4 排太陽能模組視線
 
   // 左上角無遮蔭對照組標示框（涵蓋對照組土壤與外側對照組光度站）
   const ctrlZone = new THREE.Mesh(
