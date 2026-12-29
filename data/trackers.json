@@ -2,20 +2,20 @@
   "siteName": "嘉義大林．台糖薯光案（追日案）",
   "hid": "2799",
   "source": "https://www.sepv.com.tw/solarV4/trk_engineer.aspx?hid=2799",
-  "capturedAt": "2026-12-29 12:36",
-  "lastSyncedAt": "2026-12-29 12:37:23",
+  "capturedAt": "2026-12-29 14:56",
+  "lastSyncedAt": "2026-12-29 14:57:50",
   "activeTrackerCount": 154,
-  "windSpeedMs": 2.1,
-  "windUpdatedAt": "12/29 12:36",
+  "windSpeedMs": 3.5,
+  "windUpdatedAt": "12/29 14:56",
   "controllers": {
     "PV1": {
       "controllerId": "PVControl1",
       "type": "GS_Single",
       "desc": "01",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -33,16 +33,16 @@
         "L": 18020
       },
       "currents": {
-        "A": 20,
+        "A": 21,
         "B": 0,
-        "C": 16,
-        "D": 18,
-        "E": 17,
+        "C": 19,
+        "D": 20,
+        "E": 19,
         "F": 19,
-        "G": 18,
+        "G": 17,
         "H": 19,
-        "I": 15,
-        "J": 11,
+        "I": 16,
+        "J": 12,
         "K": 17,
         "L": 30
       }
@@ -51,10 +51,10 @@
       "controllerId": "PVControl2",
       "type": "GS_Single",
       "desc": "02",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -73,16 +73,16 @@
       },
       "currents": {
         "A": 16,
-        "B": 17,
-        "C": 15,
-        "D": 15,
-        "E": 14,
+        "B": 19,
+        "C": 16,
+        "D": 16,
+        "E": 16,
         "F": 14,
-        "G": 13,
-        "H": 14,
+        "G": 15,
+        "H": 15,
         "I": 12,
-        "J": 13,
-        "K": 13,
+        "J": 16,
+        "K": 14,
         "L": 0
       }
     },
@@ -90,10 +90,10 @@
       "controllerId": "PVControl3",
       "type": "GS_Single",
       "desc": "03",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -112,27 +112,27 @@
       },
       "currents": {
         "A": 17,
-        "B": 19,
-        "C": 13,
+        "B": 18,
+        "C": 15,
         "D": 12,
         "E": 14,
-        "F": 15,
+        "F": 16,
         "G": 14,
-        "H": 12,
-        "I": 15,
-        "J": 13,
-        "K": 11,
-        "L": 14
+        "H": 13,
+        "I": 16,
+        "J": 14,
+        "K": 13,
+        "L": 15
       }
     },
     "PV4": {
       "controllerId": "PVControl4",
       "type": "GS_Single",
       "desc": "04",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -150,28 +150,145 @@
         "L": 18020
       },
       "currents": {
-        "A": 19,
+        "A": 20,
         "B": 15,
-        "C": 14,
-        "D": 12,
-        "E": 13,
-        "F": 23,
-        "G": 13,
+        "C": 15,
+        "D": 15,
+        "E": 14,
+        "F": 24,
+        "G": 12,
         "H": 15,
-        "I": 15,
-        "J": 13,
-        "K": 14,
-        "L": 16
+        "I": 16,
+        "J": 15,
+        "K": 15,
+        "L": 14
       }
     },
     "PV5": {
       "controllerId": "PVControl5",
       "type": "GS_Single",
       "desc": "05",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
+      "warningDesc": "",
+      "alert": "",
+      "angles": {
+        "A": 18020,
+        "B": 18020,
+        "C": 18020,
+        "D": 18020,
+        "E": 18020,
+        "F": 18020,
+        "G": 18020,
+        "H": 18020,
+        "I": 18020,
+        "J": 18020,
+        "K": 18020,
+        "L": 18020
+      },
+      "currents": {
+        "A": 14,
+        "B": 15,
+        "C": 16,
+        "D": 14,
+        "E": 20,
+        "F": 13,
+        "G": 15,
+        "H": 15,
+        "I": 15,
+        "J": 14,
+        "K": 14,
+        "L": 13
+      }
+    },
+    "PV6": {
+      "controllerId": "PVControl6",
+      "type": "GS_Single",
+      "desc": "06",
+      "time": "12/29 14:56",
+      "modeCode": "88",
+      "trackerError": "0",
+      "warningStatus": "38",
+      "warningDesc": "",
+      "alert": "",
+      "angles": {
+        "A": 18020,
+        "B": 18020,
+        "C": 18020,
+        "D": 18020,
+        "E": 18020,
+        "F": 18020,
+        "G": 18020,
+        "H": 18020,
+        "I": 18020,
+        "J": 18020,
+        "K": 18020,
+        "L": 18020
+      },
+      "currents": {
+        "A": 14,
+        "B": 13,
+        "C": 15,
+        "D": 13,
+        "E": 15,
+        "F": 16,
+        "G": 15,
+        "H": 15,
+        "I": 19,
+        "J": 14,
+        "K": 14,
+        "L": 13
+      }
+    },
+    "PV7": {
+      "controllerId": "PVControl7",
+      "type": "GS_Single",
+      "desc": "07",
+      "time": "12/29 14:56",
+      "modeCode": "88",
+      "trackerError": "0",
+      "warningStatus": "38",
+      "warningDesc": "",
+      "alert": "",
+      "angles": {
+        "A": 18020,
+        "B": 18020,
+        "C": 18020,
+        "D": 18020,
+        "E": 0,
+        "F": 0,
+        "G": 0,
+        "H": 0,
+        "I": 0,
+        "J": 0,
+        "K": 0,
+        "L": 0
+      },
+      "currents": {
+        "A": 15,
+        "B": 15,
+        "C": 17,
+        "D": 14,
+        "E": 0,
+        "F": 0,
+        "G": 0,
+        "H": 0,
+        "I": 0,
+        "J": 0,
+        "K": 0,
+        "L": 0
+      }
+    },
+    "PV8": {
+      "controllerId": "PVControl8",
+      "type": "GS_Single",
+      "desc": "08",
+      "time": "12/29 14:56",
+      "modeCode": "88",
+      "trackerError": "0",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -190,133 +307,16 @@
       },
       "currents": {
         "A": 13,
-        "B": 13,
-        "C": 14,
-        "D": 13,
-        "E": 20,
-        "F": 12,
-        "G": 13,
-        "H": 14,
-        "I": 14,
-        "J": 14,
-        "K": 12,
-        "L": 12
-      }
-    },
-    "PV6": {
-      "controllerId": "PVControl6",
-      "type": "GS_Single",
-      "desc": "06",
-      "time": "12/29 12:36",
-      "modeCode": "88",
-      "trackerError": "0",
-      "warningStatus": "56",
-      "warningDesc": "",
-      "alert": "",
-      "angles": {
-        "A": 18020,
-        "B": 18020,
-        "C": 18020,
-        "D": 18020,
-        "E": 18020,
-        "F": 18020,
-        "G": 18020,
-        "H": 18020,
-        "I": 18020,
-        "J": 18020,
-        "K": 18020,
-        "L": 18020
-      },
-      "currents": {
-        "A": 12,
-        "B": 11,
-        "C": 13,
-        "D": 12,
-        "E": 15,
-        "F": 15,
-        "G": 14,
-        "H": 14,
-        "I": 19,
-        "J": 12,
-        "K": 14,
-        "L": 11
-      }
-    },
-    "PV7": {
-      "controllerId": "PVControl7",
-      "type": "GS_Single",
-      "desc": "07",
-      "time": "12/29 12:36",
-      "modeCode": "88",
-      "trackerError": "0",
-      "warningStatus": "56",
-      "warningDesc": "",
-      "alert": "",
-      "angles": {
-        "A": 18020,
-        "B": 18020,
-        "C": 18020,
-        "D": 18020,
-        "E": 0,
-        "F": 0,
-        "G": 0,
-        "H": 0,
-        "I": 0,
-        "J": 0,
-        "K": 0,
-        "L": 0
-      },
-      "currents": {
-        "A": 14,
-        "B": 14,
-        "C": 15,
-        "D": 13,
-        "E": 0,
-        "F": 0,
-        "G": 0,
-        "H": 0,
-        "I": 0,
-        "J": 0,
-        "K": 0,
-        "L": 0
-      }
-    },
-    "PV8": {
-      "controllerId": "PVControl8",
-      "type": "GS_Single",
-      "desc": "08",
-      "time": "12/29 12:36",
-      "modeCode": "88",
-      "trackerError": "0",
-      "warningStatus": "56",
-      "warningDesc": "",
-      "alert": "",
-      "angles": {
-        "A": 18020,
-        "B": 18020,
-        "C": 18020,
-        "D": 18020,
-        "E": 18020,
-        "F": 18020,
-        "G": 18020,
-        "H": 18020,
-        "I": 18020,
-        "J": 18020,
-        "K": 18020,
-        "L": 18020
-      },
-      "currents": {
-        "A": 12,
-        "B": 14,
+        "B": 15,
         "C": 20,
-        "D": 12,
-        "E": 14,
+        "D": 15,
+        "E": 16,
         "F": 15,
         "G": 16,
-        "H": 13,
-        "I": 15,
-        "J": 18,
-        "K": 17,
+        "H": 14,
+        "I": 16,
+        "J": 21,
+        "K": 20,
         "L": 13
       }
     },
@@ -324,10 +324,10 @@
       "controllerId": "PVControl9",
       "type": "GS_Single",
       "desc": "09",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -346,27 +346,27 @@
       },
       "currents": {
         "A": 15,
-        "B": 10,
+        "B": 11,
         "C": 13,
-        "D": 15,
-        "E": 19,
-        "F": 12,
+        "D": 16,
+        "E": 23,
+        "F": 14,
         "G": 15,
-        "H": 14,
+        "H": 13,
         "I": 14,
-        "J": 14,
-        "K": 20,
-        "L": 12
+        "J": 15,
+        "K": 25,
+        "L": 14
       }
     },
     "PV10": {
       "controllerId": "PVControl10",
       "type": "GS_Single",
       "desc": "10",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -384,9 +384,9 @@
         "L": 0
       },
       "currents": {
-        "A": 12,
-        "B": 10,
-        "C": 13,
+        "A": 14,
+        "B": 11,
+        "C": 14,
         "D": 0,
         "E": 0,
         "F": 0,
@@ -402,10 +402,10 @@
       "controllerId": "PVControl11",
       "type": "GS_Single",
       "desc": "11",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -423,17 +423,17 @@
         "L": 18020
       },
       "currents": {
-        "A": 15,
+        "A": 16,
         "B": 0,
         "C": 16,
-        "D": 12,
+        "D": 14,
         "E": 16,
         "F": 13,
-        "G": 13,
-        "H": 12,
+        "G": 14,
+        "H": 13,
         "I": 15,
         "J": 13,
-        "K": 14,
+        "K": 15,
         "L": 19
       }
     },
@@ -441,10 +441,10 @@
       "controllerId": "PVControl12",
       "type": "GS_Single",
       "desc": "12",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -462,28 +462,28 @@
         "L": 18020
       },
       "currents": {
-        "A": 16,
-        "B": 19,
+        "A": 17,
+        "B": 21,
         "C": 17,
-        "D": 13,
-        "E": 11,
+        "D": 14,
+        "E": 12,
         "F": 14,
-        "G": 11,
-        "H": 12,
-        "I": 17,
-        "J": 14,
-        "K": 11,
-        "L": 15
+        "G": 12,
+        "H": 14,
+        "I": 19,
+        "J": 15,
+        "K": 13,
+        "L": 17
       }
     },
     "PV13": {
       "controllerId": "PVControl13",
       "type": "GS_Single",
       "desc": "13",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -501,17 +501,17 @@
         "L": 18020
       },
       "currents": {
-        "A": 16,
-        "B": 13,
-        "C": 13,
-        "D": 15,
-        "E": 14,
+        "A": 13,
+        "B": 14,
+        "C": 15,
+        "D": 16,
+        "E": 15,
         "F": 19,
-        "G": 18,
-        "H": 14,
-        "I": 12,
-        "J": 12,
-        "K": 12,
+        "G": 20,
+        "H": 16,
+        "I": 14,
+        "J": 13,
+        "K": 13,
         "L": 18
       }
     },
@@ -519,10 +519,10 @@
       "controllerId": "PVControl14",
       "type": "GS_Single",
       "desc": "14",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -540,28 +540,28 @@
         "L": 18010
       },
       "currents": {
-        "A": 11,
-        "B": 10,
-        "C": 11,
-        "D": 10,
+        "A": 12,
+        "B": 11,
+        "C": 12,
+        "D": 11,
         "E": 11,
-        "F": 11,
-        "G": 9,
-        "H": 10,
-        "I": 14,
+        "F": 12,
+        "G": 10,
+        "H": 12,
+        "I": 16,
         "J": 12,
         "K": 12,
-        "L": 39
+        "L": 32
       }
     },
     "PV15": {
       "controllerId": "PVControl15",
       "type": "GS_Single",
       "desc": "15",
-      "time": "12/29 12:36",
+      "time": "12/29 14:56",
       "modeCode": "88",
       "trackerError": "0",
-      "warningStatus": "56",
+      "warningStatus": "38",
       "warningDesc": "",
       "alert": "",
       "angles": {
@@ -580,9 +580,9 @@
       },
       "currents": {
         "A": 11,
-        "B": 10,
-        "C": 14,
-        "D": 10,
+        "B": 11,
+        "C": 16,
+        "D": 12,
         "E": 0,
         "F": 0,
         "G": 0,
@@ -597,773 +597,773 @@
   "trackers": {
     "PV1-A": {
       "raw": 17990,
-      "current": 20,
-      "time": "12/29 12:36"
+      "current": 21,
+      "time": "12/29 14:56"
     },
     "PV1-B": {
       "raw": 13500,
       "current": 0,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV1-C": {
       "raw": 18020,
-      "current": 16,
-      "time": "12/29 12:36"
+      "current": 19,
+      "time": "12/29 14:56"
     },
     "PV1-D": {
       "raw": 18020,
-      "current": 18,
-      "time": "12/29 12:36"
+      "current": 20,
+      "time": "12/29 14:56"
     },
     "PV1-E": {
       "raw": 18020,
-      "current": 17,
-      "time": "12/29 12:36"
+      "current": 19,
+      "time": "12/29 14:56"
     },
     "PV1-F": {
       "raw": 18020,
       "current": 19,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV1-G": {
       "raw": 18020,
-      "current": 18,
-      "time": "12/29 12:36"
+      "current": 17,
+      "time": "12/29 14:56"
     },
     "PV1-H": {
       "raw": 18020,
       "current": 19,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV1-I": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV1-J": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV1-K": {
       "raw": 18020,
       "current": 17,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV1-L": {
       "raw": 18020,
       "current": 30,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV2-A": {
       "raw": 18020,
       "current": 16,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV2-B": {
       "raw": 18020,
-      "current": 17,
-      "time": "12/29 12:36"
+      "current": 19,
+      "time": "12/29 14:56"
     },
     "PV2-C": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV2-D": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV2-E": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV2-F": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV2-G": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV2-H": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV2-I": {
       "raw": 18020,
       "current": 12,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV2-J": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV2-K": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV3-A": {
       "raw": 18020,
       "current": 17,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV3-B": {
       "raw": 18020,
-      "current": 19,
-      "time": "12/29 12:36"
+      "current": 18,
+      "time": "12/29 14:56"
     },
     "PV3-C": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV3-D": {
       "raw": 18020,
       "current": 12,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV3-E": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV3-F": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV3-G": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV3-H": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV3-I": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV3-J": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV3-K": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV3-L": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV4-A": {
       "raw": 18020,
-      "current": 19,
-      "time": "12/29 12:36"
+      "current": 20,
+      "time": "12/29 14:56"
     },
     "PV4-B": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV4-C": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV4-D": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV4-E": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV4-F": {
       "raw": 18020,
-      "current": 23,
-      "time": "12/29 12:36"
+      "current": 24,
+      "time": "12/29 14:56"
     },
     "PV4-G": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV4-H": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV4-I": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV4-J": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV4-K": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV4-L": {
       "raw": 18020,
-      "current": 16,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV5-A": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV5-B": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV5-C": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV5-D": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV5-E": {
       "raw": 18020,
       "current": 20,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV5-F": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV5-G": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV5-H": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV5-I": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV5-J": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV5-K": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV5-L": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV6-A": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV6-B": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV6-C": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV6-D": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV6-E": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV6-F": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV6-G": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV6-H": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV6-I": {
       "raw": 18020,
       "current": 19,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV6-J": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV6-K": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV6-L": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV7-A": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV7-B": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV7-C": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 17,
+      "time": "12/29 14:56"
     },
     "PV7-D": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV8-A": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV8-B": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV8-C": {
       "raw": 18020,
       "current": 20,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV8-D": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV8-E": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV8-F": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV8-G": {
       "raw": 18020,
       "current": 16,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV8-H": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV8-I": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV8-J": {
       "raw": 18020,
-      "current": 18,
-      "time": "12/29 12:36"
+      "current": 21,
+      "time": "12/29 14:56"
     },
     "PV8-K": {
       "raw": 18020,
-      "current": 17,
-      "time": "12/29 12:36"
+      "current": 20,
+      "time": "12/29 14:56"
     },
     "PV8-L": {
       "raw": 18020,
       "current": 13,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV9-A": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV9-B": {
       "raw": 18020,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 11,
+      "time": "12/29 14:56"
     },
     "PV9-C": {
       "raw": 18020,
       "current": 13,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV9-D": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV9-E": {
       "raw": 18020,
-      "current": 19,
-      "time": "12/29 12:36"
+      "current": 23,
+      "time": "12/29 14:56"
     },
     "PV9-F": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV9-G": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV9-H": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV9-I": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV9-J": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV9-K": {
       "raw": 18020,
-      "current": 20,
-      "time": "12/29 12:36"
+      "current": 25,
+      "time": "12/29 14:56"
     },
     "PV9-L": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV10-A": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV10-B": {
       "raw": 18020,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 11,
+      "time": "12/29 14:56"
     },
     "PV10-C": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV11-A": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV11-B": {
       "raw": 13500,
       "current": 0,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-C": {
       "raw": 18020,
       "current": 16,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-D": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV11-E": {
       "raw": 18020,
       "current": 16,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-F": {
       "raw": 18020,
       "current": 13,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-G": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV11-H": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV11-I": {
       "raw": 18020,
       "current": 15,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-J": {
       "raw": 18020,
       "current": 13,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV11-K": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV11-L": {
       "raw": 18020,
       "current": 19,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV12-A": {
       "raw": 18020,
-      "current": 16,
-      "time": "12/29 12:36"
+      "current": 17,
+      "time": "12/29 14:56"
     },
     "PV12-B": {
       "raw": 18020,
-      "current": 19,
-      "time": "12/29 12:36"
+      "current": 21,
+      "time": "12/29 14:56"
     },
     "PV12-C": {
       "raw": 18020,
       "current": 17,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV12-D": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV12-E": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV12-F": {
       "raw": 18020,
       "current": 14,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV12-G": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV12-H": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV12-I": {
       "raw": 18020,
-      "current": 17,
-      "time": "12/29 12:36"
+      "current": 19,
+      "time": "12/29 14:56"
     },
     "PV12-J": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV12-K": {
       "raw": 18020,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV12-L": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 17,
+      "time": "12/29 14:56"
     },
     "PV13-A": {
       "raw": 18020,
-      "current": 16,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV13-B": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV13-C": {
       "raw": 18020,
-      "current": 13,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV13-D": {
       "raw": 18020,
-      "current": 15,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV13-E": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 15,
+      "time": "12/29 14:56"
     },
     "PV13-F": {
       "raw": 18020,
       "current": 19,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV13-G": {
       "raw": 18020,
-      "current": 18,
-      "time": "12/29 12:36"
+      "current": 20,
+      "time": "12/29 14:56"
     },
     "PV13-H": {
       "raw": 18020,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV13-I": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 14,
+      "time": "12/29 14:56"
     },
     "PV13-J": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV13-K": {
       "raw": 18020,
-      "current": 12,
-      "time": "12/29 12:36"
+      "current": 13,
+      "time": "12/29 14:56"
     },
     "PV13-L": {
       "raw": 18020,
       "current": 18,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV14-A": {
       "raw": 18010,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV14-B": {
       "raw": 18010,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 11,
+      "time": "12/29 14:56"
     },
     "PV14-C": {
       "raw": 18010,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV14-D": {
       "raw": 18010,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 11,
+      "time": "12/29 14:56"
     },
     "PV14-E": {
       "raw": 18010,
       "current": 11,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV14-F": {
       "raw": 18010,
-      "current": 11,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV14-G": {
       "raw": 18010,
-      "current": 9,
-      "time": "12/29 12:36"
+      "current": 10,
+      "time": "12/29 14:56"
     },
     "PV14-H": {
       "raw": 18010,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     },
     "PV14-I": {
       "raw": 18010,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV14-J": {
       "raw": 18010,
       "current": 12,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV14-K": {
       "raw": 18010,
       "current": 12,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV14-L": {
       "raw": 18010,
-      "current": 39,
-      "time": "12/29 12:36"
+      "current": 32,
+      "time": "12/29 14:56"
     },
     "PV15-A": {
       "raw": 18010,
       "current": 11,
-      "time": "12/29 12:36"
+      "time": "12/29 14:56"
     },
     "PV15-B": {
       "raw": 18010,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 11,
+      "time": "12/29 14:56"
     },
     "PV15-C": {
       "raw": 18010,
-      "current": 14,
-      "time": "12/29 12:36"
+      "current": 16,
+      "time": "12/29 14:56"
     },
     "PV15-D": {
       "raw": 18010,
-      "current": 10,
-      "time": "12/29 12:36"
+      "current": 12,
+      "time": "12/29 14:56"
     }
   }
 }
