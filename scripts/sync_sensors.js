@@ -1,12 +1,14 @@
-// 大林薯光案場 — 三系統感測數據自動同步引擎（零外部依賴，適用 Node.js 22+ / 24+）
+// 大林薯光案場 — 多系統感測數據自動同步引擎（零外部依賴，適用 Node.js 22+ / 24+）
 // 支援同步：
 //   1. 樂農主系統 (agric-dashboard.webduino.io) -> 5 大土壤監測點位 (B2, C12, D7, E12, F2)
 //   2. 樂農小主機 Pro tb2951 (B1 氣象站：tb3229, tb3230, tb3231)
 //   3. 樂農小主機 Pro tb2952 (對照組土壤 tb3035/tb2666 + 對照組光度 tb3228)
+//   4. SunEdge PV 工程模式 (pm.sepv.com.tw/solarv8, hid=289) -> 日照計日射量 (W/m2)
 // 帳密來源：優先讀取環境變數 (GitHub Actions Secrets)，本機執行時自動讀取 .env（不進入 Git）
 
 const fs = require('fs');
 const path = require('path');
+const { fetchPmSepvPyranometer } = require('./sync_pyranometer');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SENSORS_FILE = path.join(ROOT_DIR, 'data', 'sensors.json');
@@ -189,24 +191,29 @@ async function fetchProGatewayState(baseUrl, username, password) {
   return payload.state || {};
 }
 
-// 3. 主同步流程：合併三套系統最新數值並更新 data/sensors.json
+// 3. 主同步流程：合併多套系統最新數值並更新 data/sensors.json
 async function syncAllSensors() {
   const cfg = loadEnv();
   const current = JSON.parse(fs.readFileSync(SENSORS_FILE, 'utf8'));
   const report = {
     agrikit: { ok: false, updated: 0, error: null },
     b1Pro: { ok: false, updated: 0, error: null },
-    ctrlPro: { ok: false, updated: 0, error: null }
+    ctrlPro: { ok: false, updated: 0, error: null },
+    pyranometer: { ok: false, irradianceWm2: null, updatedAt: null, error: null }
   };
 
   const b1Base = cfg.B1_PRO_BASE_URL || 'https://agri.webduino.cc/QNJYgbxK';
   const ctrlBase = cfg.CTRL_PRO_BASE_URL || 'https://agri.webduino.cc/VNyvRyXW';
+  const hasPmSepvCreds = Boolean(cfg.PM_SEPV_USERNAME && cfg.PM_SEPV_PASSWORD);
 
-  // 平行抓取三個來源（單一來源暫時異常不影響其他來源更新）
-  const [agriRes, b1Res, ctrlRes] = await Promise.allSettled([
+  // 平行抓取四個來源（單一來源暫時異常不影響其他來源更新）
+  const [agriRes, b1Res, ctrlRes, pyraRes] = await Promise.allSettled([
     fetchAgrikitDevices(cfg),
     fetchProGatewayState(b1Base, cfg.PRO_USERNAME, cfg.PRO_PASSWORD),
-    fetchProGatewayState(ctrlBase, cfg.PRO_USERNAME, cfg.PRO_PASSWORD)
+    fetchProGatewayState(ctrlBase, cfg.PRO_USERNAME, cfg.PRO_PASSWORD),
+    hasPmSepvCreds
+      ? fetchPmSepvPyranometer(cfg)
+      : Promise.reject(new Error('尚未設定 PM_SEPV_USERNAME / PM_SEPV_PASSWORD'))
   ]);
 
   let latestTs = current.capturedAt || '';
@@ -305,10 +312,23 @@ async function syncAllSensors() {
     report.ctrlPro.error = ctrlRes.reason?.message || String(ctrlRes.reason);
   }
 
-  const anySuccess = report.agrikit.ok || report.b1Pro.ok || report.ctrlPro.ok;
+  // 套用 SunEdge PV 工程模式日照計 (pm.sepv.com.tw, hid=289)
+  if (pyraRes.status === 'fulfilled' && pyraRes.value) {
+    current.pyranometer = pyraRes.value;
+    report.pyranometer = {
+      ok: true,
+      irradianceWm2: pyraRes.value.irradianceWm2,
+      updatedAt: pyraRes.value.updatedAt,
+      error: null
+    };
+  } else {
+    report.pyranometer.error = pyraRes.reason?.message || String(pyraRes.reason);
+  }
+
+  const anySuccess = report.agrikit.ok || report.b1Pro.ok || report.ctrlPro.ok || report.pyranometer.ok;
   if (!anySuccess) {
     throw new Error(
-      `三套系統皆同步失敗：主系統(${report.agrikit.error}) / B1(${report.b1Pro.error}) / 對照組(${report.ctrlPro.error})`
+      `全部系統皆同步失敗：主系統(${report.agrikit.error}) / B1(${report.b1Pro.error}) / 對照組(${report.ctrlPro.error}) / 日照計(${report.pyranometer.error})`
     );
   }
 

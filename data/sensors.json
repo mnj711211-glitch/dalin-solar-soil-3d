@@ -279,5 +279,20 @@
       ]
     }
   ],
+  "pyranometer": {
+    "siteName": "薯光能源．大林．糖廠薯光計劃農電共生試驗案",
+    "hid": "289",
+    "meterId": "01",
+    "description": "日照計",
+    "irradianceWm2": 95,
+    "etoday": 0,
+    "simPr": 0.882,
+    "realPr": null,
+    "status": "線上",
+    "rawTime": "12/30 16:00",
+    "updatedAt": "2026-12-30 16:00",
+    "lastSyncedAt": "2026-12-30 16:02:58",
+    "source": "https://pm.sepv.com.tw/solarv8/engineer?hid=289"
+  },
   "lastSyncedAt": "2026-12-30 14:06:02"
 }

@@ -49,7 +49,7 @@ const server = http.createServer(async (req, res) => {
 
   // 本機伺服器能力偵測（供前端判斷是否可觸發後端即時同步）
   if (req.method === 'GET' && pathname === '/api/capabilities') {
-    return sendJson(res, 200, { liveSync: true, sepvLiveSync: true });
+    return sendJson(res, 200, { liveSync: true, sepvLiveSync: true, pyranometerLiveSync: true });
   }
 
   // 一鍵即時同步三套 Webduino 系統 + SEPV 追日監控系統

@@ -105,8 +105,10 @@ let trackerValues = new Map(); // key: 'PV1-A' -> { raw, current, time }
 let state = {
   stations: [],
   environmentStations: [],
+  pyranometer: null,
   selectedStationId: 'B2',
   selectedEnvId: null,
+  selectedPyranometer: false,
   selectedTrackerKey: null,
   liveSyncAvailable: false,
   sepvLiveSyncAvailable: false,
@@ -1417,6 +1419,7 @@ function updateEnvHeaderAndLabels() {
     const l = Math.round(b1.sensors.reduce((a, s) => a + s.lux, 0) / b1.sensors.length / 1000);
     document.getElementById('env-summary').textContent = `${t}°C / ${h}% / ${l}k lux`;
   }
+  updatePyranometerSummaryUI();
   // 同步更新 B1 與對照組 3D 浮動標籤數值
   envVisuals.forEach(item => {
     if (!item.id || !item.div) return;
@@ -1431,6 +1434,45 @@ function updateEnvHeaderAndLabels() {
       <div class="l-sub">${Math.round(avgLux / 1000)}k lux</div>
     `;
   });
+}
+
+function formatIrradianceLevel(wm2) {
+  if (wm2 === null || wm2 === undefined || !Number.isFinite(Number(wm2))) {
+    return { label: '無有效讀值／離線', cls: 'warning' };
+  }
+  const v = Number(wm2);
+  if (v < 20) return { label: '夜間／微弱日照', cls: 'healthy' };
+  if (v < 200) return { label: '低日照（陰天或清晨／傍晚）', cls: 'healthy' };
+  if (v < 500) return { label: '中度日照（多雲／斜射）', cls: 'healthy' };
+  if (v < 800) return { label: '良好日照（晴朗發電佳）', cls: 'healthy' };
+  return { label: '強日照（高發電尖峰）', cls: 'warning' };
+}
+
+function updatePyranometerSummaryUI() {
+  const pyra = state.pyranometer;
+  const kpiEl = document.getElementById('kpi-pyranometer');
+  const sumEl = document.getElementById('pyranometer-summary');
+  const sepvIrrEl = document.getElementById('val-sepv-irradiance');
+  const jumpBtn = document.getElementById('btn-jump-pyranometer');
+
+  const hasVal = pyra && pyra.irradianceWm2 !== null && pyra.irradianceWm2 !== undefined && Number.isFinite(Number(pyra.irradianceWm2));
+  const valText = hasVal ? `${Math.round(Number(pyra.irradianceWm2)).toLocaleString()} W/m²` : '-- W/m²';
+  const timeText = pyra?.rawTime || pyra?.updatedAt || '--';
+
+  if (sumEl) sumEl.textContent = valText;
+  if (kpiEl) {
+    kpiEl.title = hasVal
+      ? `SunEdge PV 工程模式日照計 (hid=${pyra.hid || '289'})｜日射量 ${valText}｜更新：${pyra.updatedAt || timeText}`
+      : 'SunEdge PV 工程模式日照計 (hid=289) 即時日射量';
+  }
+  if (sepvIrrEl) {
+    sepvIrrEl.textContent = hasVal
+      ? `${valText}（${timeText} · hid=${pyra.hid || '289'}）`
+      : '尚無日照計數據';
+  }
+  if (jumpBtn) {
+    jumpBtn.textContent = `🔆 SEPV 日照計（${valText}）`;
+  }
 }
 
 function setDetailPanelCollapsed(collapsed) {
@@ -1530,6 +1572,8 @@ function updateAllVisuals(options = {}) {
   if (!skipDetailPanel) {
     if (state.selectedTrackerKey) {
       renderTrackerDetailPanel(state.selectedTrackerKey);
+    } else if (state.selectedPyranometer) {
+      selectPyranometer();
     } else if (!state.showSoilSensors) {
       setDetailPanelCollapsed(true);
     } else if (state.selectedEnvId) {
@@ -2077,6 +2121,7 @@ function selectTracker(trackerKey, shouldFly = false) {
   state.selectedTrackerKey = trackerKey;
   state.selectedStationId = null;
   state.selectedEnvId = null;
+  state.selectedPyranometer = false;
   renderStationList();
   applyTrackersTo3D();
   renderTrackerDetailPanel(trackerKey);
@@ -2623,6 +2668,7 @@ function flyCameraTo(pos, target) {
 
 function selectStation(stationId, shouldFly = false, sensorIdx = null) {
   state.selectedEnvId = null;
+  state.selectedPyranometer = false;
   state.selectedTrackerKey = null;
   state.selectedStationId = stationId;
   renderStationList();
@@ -2644,6 +2690,7 @@ function selectEnvStation(envId, shouldFly = false) {
   const envSt = state.environmentStations.find(e => e.id === envId);
   if (!envSt) return;
   state.selectedEnvId = envId;
+  state.selectedPyranometer = false;
   state.selectedStationId = null;
   state.selectedTrackerKey = null;
   renderStationList();
@@ -2701,6 +2748,91 @@ function selectEnvStation(envId, shouldFly = false) {
     const p = getStationWorldPos(envSt);
     flyCameraTo(new THREE.Vector3(p.x + 12, 24, p.z + 24), new THREE.Vector3(p.x, 2, p.z));
   }
+}
+
+function selectPyranometer() {
+  state.selectedPyranometer = true;
+  state.selectedEnvId = null;
+  state.selectedStationId = null;
+  state.selectedTrackerKey = null;
+  renderStationList();
+  applyTrackersTo3D();
+
+  setDetailPanelCollapsed(false);
+  const pyra = state.pyranometer;
+  const hid = pyra?.hid || '289';
+  document.getElementById('detail-title').textContent = `🔆 SEPV 日照計 (hid=${hid})`;
+
+  const hasVal = pyra && pyra.irradianceWm2 !== null && pyra.irradianceWm2 !== undefined && Number.isFinite(Number(pyra.irradianceWm2));
+  const irrNum = hasVal ? Number(pyra.irradianceWm2) : null;
+  const level = formatIrradianceLevel(irrNum);
+  const simPrText = (pyra?.simPr !== null && pyra?.simPr !== undefined && Number.isFinite(Number(pyra.simPr)))
+    ? `${(Number(pyra.simPr) * 100).toFixed(1)}%`
+    : 'N/A';
+  const etodayText = (pyra?.etoday !== null && pyra?.etoday !== undefined && Number.isFinite(Number(pyra.etoday)))
+    ? `${Number(pyra.etoday).toFixed(3)}`
+    : 'N/A';
+
+  const b1 = state.environmentStations.find(e => e.id === 'B1_ENV');
+  const ctrl = state.environmentStations.find(e => e.id === 'CTRL_ENV');
+  const b1Lux = b1 && b1.sensors.length
+    ? `${Math.round(b1.sensors.reduce((a, s) => a + s.lux, 0) / b1.sensors.length).toLocaleString()} Lux`
+    : '--';
+  const ctrlLux = ctrl && ctrl.sensors.length
+    ? `${Math.round(ctrl.sensors.reduce((a, s) => a + s.lux, 0) / ctrl.sensors.length).toLocaleString()} Lux`
+    : '--';
+
+  const sourceUrl = pyra?.source || `https://pm.sepv.com.tw/solarv8/engineer?hid=${hid}`;
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="advice-box ${level.cls}">
+      🔆 <b>${pyra?.description || '日照計'}（${pyra?.status || (hasVal ? '線上' : '離線')}）</b><br/>
+      即時日射量 <b style="font-size:16px;color:#b45309;">${hasVal ? `${Math.round(irrNum).toLocaleString()} W/m²` : '-- W/m²'}</b><br/>
+      日照評估：<b>${level.label}</b>
+    </div>
+    <div style="font-size:11.5px;color:#475569;margin-bottom:8px;">
+      案場：<b>${pyra?.siteName || '薯光能源．大林．糖廠薯光計劃農電共生試驗案'}</b><br/>
+      來源：<b>SunEdge PV 工程模式 (hid=${hid})</b>
+    </div>
+    <div class="sensor-subcard">
+      <div class="sensor-subhead">
+        <strong>${pyra?.description || '日照計'}</strong>
+        <span class="ssid-tag">${pyra?.status || '線上'} · Meter ${pyra?.meterId || '01'}</span>
+      </div>
+      <div class="sensor-time">最後更新：${pyra?.updatedAt || '--'}</div>
+      <div class="sensor-grid">
+        <div class="metric-box">
+          <span>日射量</span>
+          <strong style="color:#b45309">${hasVal ? `${Math.round(irrNum).toLocaleString()} W/m²` : '--'}</strong>
+        </div>
+        <div class="metric-box">
+          <span>模擬 PR</span>
+          <strong style="color:#0284c7">${simPrText}</strong>
+        </div>
+        <div class="metric-box">
+          <span>今日累積</span>
+          <strong style="color:#15803d">${etodayText}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="sensor-subcard">
+      <div class="sensor-subhead">
+        <strong>案場照度對照（Lux vs W/m²）</strong>
+        <span class="ssid-tag">跨系統參照</span>
+      </div>
+      <div class="sensor-grid" style="grid-template-columns:repeat(2,1fr);">
+        <div class="metric-box">
+          <span>B1 氣象平均</span>
+          <strong style="color:#0369a1">${b1Lux}</strong>
+        </div>
+        <div class="metric-box">
+          <span>對照組無遮蔭</span>
+          <strong style="color:#9333ea">${ctrlLux}</strong>
+        </div>
+      </div>
+    </div>
+    <a class="btn btn-water" style="display:block;text-align:center;text-decoration:none;" href="${sourceUrl}" target="_blank" rel="noopener noreferrer">🔗 開啟 SunEdge PV 工程模式 (hid=${hid})</a>
+  `;
 }
 
 function setCameraPreset(preset) {
@@ -2791,6 +2923,14 @@ async function applyLiveSyncPayload(payload, { silent = false } = {}) {
     rawSnapshot = payload.data;
     state.stations = structuredClone(rawSnapshot.stations);
     state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    if (rawSnapshot.pyranometer) {
+      state.pyranometer = structuredClone(rawSnapshot.pyranometer);
+    }
+    changed = true;
+  }
+  if (payload.pyranometer) {
+    state.pyranometer = structuredClone(payload.pyranometer);
+    if (rawSnapshot) rawSnapshot.pyranometer = structuredClone(payload.pyranometer);
     changed = true;
   }
   if (payload.trackers) {
@@ -2842,8 +2982,17 @@ async function triggerLiveSync() {
       const r = payload.report || {};
       const okCount = [r.agrikit?.ok, r.b1Pro?.ok, r.ctrlPro?.ok].filter(Boolean).length;
       const sepvTxt = r.sepv?.ok ? `｜SEPV 追日 ${r.sepv.count} 座 (${r.sepv.capturedAt})` : '';
+      const pyraVal = r.pyranometer?.irradianceWm2 ?? payload.pyranometer?.irradianceWm2 ?? payload.data?.pyranometer?.irradianceWm2;
+      const pyraTxt = r.pyranometer?.ok && pyraVal !== null && pyraVal !== undefined ? `｜日照計 ${pyraVal} W/m²` : '';
       const srcTag = state.liveSyncApiBase ? '雲端即時' : '本機即時';
-      modeLabel = `${srcTag}同步 ${okCount}/3 樂農系統${sepvTxt}`;
+      modeLabel = `${srcTag}同步 ${okCount}/3 樂農系統${sepvTxt}${pyraTxt}`;
+      if (payload.pyranometer) {
+        if (freshSnapshot) {
+          freshSnapshot.pyranometer = payload.pyranometer;
+        } else {
+          state.pyranometer = structuredClone(payload.pyranometer);
+        }
+      }
     } else {
       // 備援模式：直接讀取 main 分支最新的 sensors.json 與 trackers.json
       const [sRes, tRes] = await Promise.allSettled([
@@ -2860,6 +3009,9 @@ async function triggerLiveSync() {
       rawSnapshot = freshSnapshot;
       state.stations = structuredClone(rawSnapshot.stations);
       state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+      if (rawSnapshot.pyranometer) {
+        state.pyranometer = structuredClone(rawSnapshot.pyranometer);
+      }
     }
     if (freshTrackers) {
       rawTrackerSnapshot = freshTrackers;
@@ -2880,6 +3032,7 @@ async function triggerLiveSync() {
 function resetToSnapshot() {
   state.stations = structuredClone(rawSnapshot.stations);
   state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+  state.pyranometer = rawSnapshot.pyranometer ? structuredClone(rawSnapshot.pyranometer) : null;
   updateAllVisuals();
 }
 
@@ -3170,8 +3323,10 @@ function bindUI() {
   }
 
   document.getElementById('kpi-env').addEventListener('click', () => openEnvShortcut('B1_ENV'));
+  document.getElementById('kpi-pyranometer')?.addEventListener('click', () => selectPyranometer());
   document.getElementById('btn-jump-b1').addEventListener('click', () => openEnvShortcut('B1_ENV'));
   document.getElementById('btn-jump-ctrl-lux').addEventListener('click', () => openEnvShortcut('CTRL_ENV'));
+  document.getElementById('btn-jump-pyranometer')?.addEventListener('click', () => selectPyranometer());
 
   document.getElementById('btn-close-detail').addEventListener('click', () => {
     setDetailPanelCollapsed(true);
@@ -3395,6 +3550,7 @@ async function bootstrap() {
     rawSnapshot = sensorData.value;
     state.stations = structuredClone(rawSnapshot.stations);
     state.environmentStations = structuredClone(rawSnapshot.environmentStations);
+    state.pyranometer = rawSnapshot.pyranometer ? structuredClone(rawSnapshot.pyranometer) : null;
   }
   if (mapRes.status === 'fulfilled' && mapRes.value) {
     trackerMapping = mapRes.value;
@@ -3415,7 +3571,10 @@ async function bootstrap() {
   if (state.liveSyncApiBase) {
     fetchLiveSyncSilent().then((updated) => {
       if (updated) {
-        showToast(`⚡ 已自動更新至即時數據（土濕 ${rawSnapshot?.capturedAt || '--'} ｜ 追日 ${rawTrackerSnapshot?.capturedAt || '--'}）`);
+        const pyraTxt = state.pyranometer?.irradianceWm2 !== null && state.pyranometer?.irradianceWm2 !== undefined
+          ? ` ｜ 日射量 ${Math.round(Number(state.pyranometer.irradianceWm2))} W/m²`
+          : '';
+        showToast(`⚡ 已自動更新至即時數據（土濕 ${rawSnapshot?.capturedAt || '--'} ｜ 追日 ${rawTrackerSnapshot?.capturedAt || '--'}${pyraTxt}）`);
       }
     });
     setInterval(() => {

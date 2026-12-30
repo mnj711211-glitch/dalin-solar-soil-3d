@@ -15,6 +15,7 @@ export default defineConfig({
 		env: {
 			AGRIKIT_FIELD_ID: bindings.text("1529"),
 			SEPV_HID: bindings.text("2799"),
+			PM_SEPV_HID: bindings.text("289"),
 			B1_PRO_BASE_URL: bindings.text("https://agri.webduino.cc/QNJYgbxK"),
 			CTRL_PRO_BASE_URL: bindings.text("https://agri.webduino.cc/VNyvRyXW"),
 			AGRIKIT_EMAIL: bindings.secret(),
@@ -23,6 +24,8 @@ export default defineConfig({
 			PRO_PASSWORD: bindings.secret(),
 			SEPV_USERNAME: bindings.secret(),
 			SEPV_PASSWORD: bindings.secret(),
+			PM_SEPV_USERNAME: bindings.secret(),
+			PM_SEPV_PASSWORD: bindings.secret(),
 		},
 	},
 });

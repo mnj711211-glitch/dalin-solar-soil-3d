@@ -6,9 +6,11 @@ import { env } from "cloudflare:workers";
 //   2. 樂農小主機 Pro tb2951 (B1 氣象站：tb3229, tb3230, tb3231)
 //   3. 樂農小主機 Pro tb2952 (對照組土壤 tb3035/tb2666 + 對照組光度 tb3228)
 //   4. SEPV 追日監控系統 (trk_engineer.aspx?hid=2799) -> 154 座追日角度與風速
+//   5. SunEdge PV 工程模式 (pm.sepv.com.tw/solarv8, hid=289) -> 日照計日射量 (W/m2)
 
 const AGRIKIT_CLIENT_ID = "2fe51c3e942b7103a1f89a1396b11cb1";
 const SEPV_BASE = "https://www.sepv.com.tw/solarV4";
+const PM_SEPV_BASE = "https://pm.sepv.com.tw/solarv8";
 const CHANNELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"] as const;
 const ALLOWED_ORIGINS = new Set([
 	"https://mnj711211-glitch.github.io",
@@ -56,6 +58,22 @@ interface ProDeviceState {
 	light?: number;
 	state?: number;
 	_lastUpdate?: string | number;
+}
+
+interface PyranometerData {
+	siteName: string;
+	hid: string;
+	meterId: string;
+	description: string;
+	irradianceWm2: number | null;
+	etoday: number | null;
+	simPr: number | null;
+	realPr: number | null;
+	status: string;
+	rawTime: string;
+	updatedAt: string;
+	lastSyncedAt: string;
+	source: string;
 }
 
 function corsHeaders(request: Request): Record<string, string> {
@@ -250,6 +268,7 @@ function createBaseSensorsTemplate() {
 				] as EnvSensorItem[],
 			},
 		],
+		pyranometer: null as PyranometerData | null,
 		lastSyncedAt: "",
 	};
 }
@@ -684,16 +703,216 @@ async function fetchSepvTrackers() {
 	return parseEngineerHtml(engHtml, hid);
 }
 
-// 4. 整合同步四套系統
+// 3.5 SunEdge PV (pm.sepv.com.tw/solarv8, hid=289) 工程模式日照計抓取
+function getTaiwanDateParts(input?: string | number | Date) {
+	const d = input ? new Date(input) : new Date();
+	const tw = new Date(d.getTime() + 8 * 3600 * 1000);
+	const yyyy = tw.getUTCFullYear();
+	const mm = String(tw.getUTCMonth() + 1).padStart(2, "0");
+	const dd = String(tw.getUTCDate()).padStart(2, "0");
+	const hh = String(tw.getUTCHours()).padStart(2, "0");
+	const mi = String(tw.getUTCMinutes()).padStart(2, "0");
+	const ss = String(tw.getUTCSeconds()).padStart(2, "0");
+	return {
+		year: yyyy,
+		date: `${yyyy}-${mm}-${dd}`,
+		dateTime: `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`,
+	};
+}
+
+function parseNumberOrNull(v: unknown): number | null {
+	if (v === null || v === undefined) return null;
+	const s = String(v).trim();
+	if (!s || s.toUpperCase() === "N/A" || s === "--") return null;
+	const n = Number(s.replace(/,/g, ""));
+	return Number.isFinite(n) ? n : null;
+}
+
+function extractHiddenVerificationToken(html: string): string {
+	const inputRe = /<input\b([^>]*)>/gi;
+	let m: RegExpExecArray | null;
+	while ((m = inputRe.exec(html)) !== null) {
+		const attrs = m[1];
+		const getAttr = (name: string) => {
+			const r = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+			const hit = attrs.match(r);
+			return hit ? (hit[1] ?? hit[2] ?? hit[3] ?? "") : "";
+		};
+		if (getAttr("name") === "__RequestVerificationToken") {
+			return getAttr("value");
+		}
+	}
+	return "";
+}
+
+function normalizeSepvTime(rawTime: unknown, twYear: number): { rawTime: string; updatedAt: string } {
+	const clean = String(rawTime || "").replace(/\s+/g, " ").trim();
+	if (!clean) return { rawTime: "", updatedAt: "" };
+	const m = clean.match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?)$/);
+	if (m) {
+		const mm = m[1].padStart(2, "0");
+		const dd = m[2].padStart(2, "0");
+		return {
+			rawTime: `${mm}/${dd} ${m[3]}`,
+			updatedAt: `${twYear}-${mm}-${dd} ${m[3]}`,
+		};
+	}
+	return { rawTime: clean, updatedAt: clean };
+}
+
+async function fetchPmSepvPyranometer(): Promise<PyranometerData> {
+	const username = env.PM_SEPV_USERNAME;
+	const password = env.PM_SEPV_PASSWORD;
+	const hid = env.PM_SEPV_HID || "289";
+	if (!username || !password) {
+		throw new Error("缺少 PM_SEPV_USERNAME 或 PM_SEPV_PASSWORD Secret");
+	}
+
+	const jar = new Map<string, string>();
+	const absorbCookies = (res: Response) => {
+		for (const c of getSetCookies(res.headers)) {
+			const [pair] = c.split(";");
+			const eq = pair.indexOf("=");
+			if (eq > 0) jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+		}
+	};
+	const cookieHeader = () => [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+	const ua =
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+	const returnUrl = `/solarv8/default?hid=${encodeURIComponent(hid)}`;
+	const loginGetUrl = `${PM_SEPV_BASE}/user/login?ReturnUrl=${encodeURIComponent(returnUrl)}&hid=${encodeURIComponent(hid)}`;
+	const getLogin = await fetch(loginGetUrl, { headers: { "User-Agent": ua } });
+	absorbCookies(getLogin);
+	if (!getLogin.ok) {
+		throw new Error(`無法開啟 SunEdge PV 登入頁 (HTTP ${getLogin.status})`);
+	}
+	const loginHtml = await getLogin.text();
+	const token = extractHiddenVerificationToken(loginHtml);
+	if (!token) {
+		throw new Error("無法解析 SunEdge PV 登入頁的 __RequestVerificationToken");
+	}
+
+	const loginPostUrl = `${PM_SEPV_BASE}/User/Login?ReturnUrl=${encodeURIComponent(returnUrl)}`;
+	const form = new URLSearchParams();
+	form.append("__RequestVerificationToken", token);
+	form.append("account", username);
+	form.append("password", password);
+	form.append("expires", "1");
+
+	const postLogin = await fetch(loginPostUrl, {
+		method: "POST",
+		redirect: "manual",
+		headers: {
+			"User-Agent": ua,
+			"Content-Type": "application/x-www-form-urlencoded",
+			Cookie: cookieHeader(),
+			Referer: loginGetUrl,
+		},
+		body: form.toString(),
+	});
+	absorbCookies(postLogin);
+
+	let nextLoc = postLogin.headers.get("location");
+	if (!nextLoc && postLogin.status === 200) {
+		throw new Error("SunEdge PV 登入驗證未通過，請確認 PM_SEPV_USERNAME / PM_SEPV_PASSWORD");
+	}
+	for (let step = 0; step < 5 && nextLoc; step++) {
+		const absUrl = nextLoc.startsWith("http") ? nextLoc : new URL(nextLoc, loginPostUrl).toString();
+		if (absUrl.toLowerCase().includes("/user/login")) {
+			throw new Error("SunEdge PV 登入遭導回登入頁，請確認帳號密碼");
+		}
+		const r = await fetch(absUrl, {
+			redirect: "manual",
+			headers: { "User-Agent": ua, Cookie: cookieHeader() },
+		});
+		absorbCookies(r);
+		nextLoc = r.headers.get("location");
+	}
+
+	const tw = getTaiwanDateParts();
+	const apiUrl = `${PM_SEPV_BASE}/Handlers/EngineerHandler.ashx?hid=${encodeURIComponent(hid)}&device=undefined&l2_id=&sitemode=single&date=${encodeURIComponent(tw.date)}&type=pr&method=get&page=engineer`;
+	const apiRes = await fetch(apiUrl, {
+		redirect: "manual",
+		headers: {
+			"User-Agent": ua,
+			Accept: "application/json, text/plain, */*",
+			Cookie: cookieHeader(),
+			Referer: `${PM_SEPV_BASE}/engineer?hid=${encodeURIComponent(hid)}`,
+			"X-Requested-With": "XMLHttpRequest",
+		},
+	});
+	if (apiRes.status >= 300 && apiRes.status < 400) {
+		throw new Error("抓取 SunEdge PV 日照計 API 遭重導向（登入工作階段無效）");
+	}
+	if (!apiRes.ok) {
+		throw new Error(`抓取 SunEdge PV 日照計失敗 (HTTP ${apiRes.status})`);
+	}
+
+	const rawText = await apiRes.text();
+	let parsed: {
+		data?: Array<{
+			meter_id?: string;
+			description?: string;
+			time?: string;
+			data1?: string | number;
+			etoday?: string | number;
+			sim_pr?: string | number;
+			real_pr?: string | number;
+		}>;
+	};
+	try {
+		parsed = JSON.parse(rawText);
+	} catch {
+		throw new Error("SunEdge PV 日照計回傳非 JSON 格式");
+	}
+
+	const rows = Array.isArray(parsed?.data) ? parsed.data : [];
+	if (!rows.length) {
+		throw new Error("SunEdge PV 工程模式未回傳任何日照計資料");
+	}
+
+	const row =
+		rows.find(
+			(item) =>
+				String(item?.meter_id || "").trim() === "01" ||
+				/日照|日射/i.test(String(item?.description || "")),
+		) || rows[0];
+
+	const irradianceWm2 = parseNumberOrNull(row.data1);
+	const etoday = parseNumberOrNull(row.etoday);
+	const simPr = parseNumberOrNull(row.sim_pr);
+	const realPr = parseNumberOrNull(row.real_pr);
+	const { rawTime, updatedAt } = normalizeSepvTime(row.time, tw.year);
+
+	return {
+		siteName: "薯光能源．大林．糖廠薯光計劃農電共生試驗案",
+		hid: String(hid),
+		meterId: String(row.meter_id || "01").trim(),
+		description: String(row.description || "日照計").trim(),
+		irradianceWm2,
+		etoday,
+		simPr,
+		realPr,
+		status: irradianceWm2 !== null ? "線上" : "離線",
+		rawTime,
+		updatedAt: updatedAt || tw.dateTime,
+		lastSyncedAt: tw.dateTime,
+		source: `${PM_SEPV_BASE}/engineer?hid=${hid}`,
+	};
+}
+
+// 4. 整合同步五套系統
 async function syncAllSystems() {
 	const b1Base = env.B1_PRO_BASE_URL || "https://agri.webduino.cc/QNJYgbxK";
 	const ctrlBase = env.CTRL_PRO_BASE_URL || "https://agri.webduino.cc/VNyvRyXW";
 
-	const [agriRes, b1Res, ctrlRes, sepvRes] = await Promise.allSettled([
+	const [agriRes, b1Res, ctrlRes, sepvRes, pyraRes] = await Promise.allSettled([
 		fetchAgrikitDevices(),
 		fetchProGatewayState(b1Base, env.PRO_USERNAME, env.PRO_PASSWORD),
 		fetchProGatewayState(ctrlBase, env.PRO_USERNAME, env.PRO_PASSWORD),
 		fetchSepvTrackers(),
+		fetchPmSepvPyranometer(),
 	]);
 
 	const current = createBaseSensorsTemplate();
@@ -702,6 +921,12 @@ async function syncAllSystems() {
 		b1Pro: { ok: false, updated: 0, error: null as string | null },
 		ctrlPro: { ok: false, updated: 0, error: null as string | null },
 		sepv: { ok: false, count: 0, capturedAt: null as string | null, error: null as string | null },
+		pyranometer: {
+			ok: false,
+			irradianceWm2: null as number | null,
+			updatedAt: null as string | null,
+			error: null as string | null,
+		},
 	};
 
 	let latestTs = "";
@@ -819,10 +1044,24 @@ async function syncAllSystems() {
 		report.sepv.error = sepvRes.reason instanceof Error ? sepvRes.reason.message : String(sepvRes.reason);
 	}
 
+	let pyranometerData: PyranometerData | null = null;
+	if (pyraRes.status === "fulfilled") {
+		pyranometerData = pyraRes.value;
+		current.pyranometer = pyranometerData;
+		report.pyranometer = {
+			ok: true,
+			irradianceWm2: pyranometerData.irradianceWm2,
+			updatedAt: pyranometerData.updatedAt,
+			error: null,
+		};
+	} else {
+		report.pyranometer.error = pyraRes.reason instanceof Error ? pyraRes.reason.message : String(pyraRes.reason);
+	}
+
 	const anySensorOk = report.agrikit.ok || report.b1Pro.ok || report.ctrlPro.ok;
-	if (!anySensorOk && !report.sepv.ok) {
+	if (!anySensorOk && !report.sepv.ok && !report.pyranometer.ok) {
 		throw new Error(
-			`全部來源同步失敗：主系統(${report.agrikit.error}) / B1(${report.b1Pro.error}) / 對照組(${report.ctrlPro.error}) / SEPV(${report.sepv.error})`,
+			`全部來源同步失敗：主系統(${report.agrikit.error}) / B1(${report.b1Pro.error}) / 對照組(${report.ctrlPro.error}) / SEPV(${report.sepv.error}) / 日照計(${report.pyranometer.error})`,
 		);
 	}
 
@@ -837,6 +1076,7 @@ async function syncAllSystems() {
 		report,
 		data: anySensorOk ? current : null,
 		trackers: trackersData,
+		pyranometer: pyranometerData,
 	};
 }
 
@@ -858,6 +1098,7 @@ export default {
 				service: "dalin-solar-live-sync",
 				liveSync: true,
 				sepvLiveSync: true,
+				pyranometerLiveSync: true,
 			});
 		}
 
@@ -905,6 +1146,35 @@ export default {
 				const msg = err instanceof Error ? err.message : String(err);
 				console.error(
 					JSON.stringify({ event: "sync_trackers_error", durationMs: Date.now() - t0, error: msg }),
+				);
+				return jsonResponse(request, 500, { ok: false, error: msg });
+			}
+		}
+
+		if (
+			(request.method === "POST" || request.method === "GET") &&
+			pathname === "/api/sync-pyranometer"
+		) {
+			const t0 = Date.now();
+			try {
+				const data = await fetchPmSepvPyranometer();
+				console.log(
+					JSON.stringify({
+						event: "sync_pyranometer_complete",
+						durationMs: Date.now() - t0,
+						irradianceWm2: data.irradianceWm2,
+					}),
+				);
+				return jsonResponse(request, 200, {
+					ok: true,
+					updatedAt: data.updatedAt,
+					lastSyncedAt: data.lastSyncedAt,
+					data,
+				});
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				console.error(
+					JSON.stringify({ event: "sync_pyranometer_error", durationMs: Date.now() - t0, error: msg }),
 				);
 				return jsonResponse(request, 500, { ok: false, error: msg });
 			}

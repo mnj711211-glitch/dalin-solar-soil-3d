@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>大林薯光案場 — 3D 太陽能追日陣列與土壤補水可視化</title>
-  <link rel="stylesheet" href="./styles.css?v=20261221-v11" />
+  <link rel="stylesheet" href="./styles.css?v=20261230-v12" />
   <script type="importmap">
     {
       "imports": {
@@ -52,6 +52,10 @@
           <span>🌤 B1 氣象</span>
           <strong id="env-summary">--</strong>
         </div>
+        <div class="kpi-pill pyranometer" id="kpi-pyranometer" title="SunEdge PV 工程模式日照計 (hid=289) 即時日射量">
+          <span>🔆 日射量</span>
+          <strong id="pyranometer-summary">-- W/m²</strong>
+        </div>
       </div>
 
       <div class="top-actions">
@@ -60,7 +64,7 @@
         <button class="btn btn-ghost" id="btn-ref-blueprint" title="檢視案場工程配置圖">🗺 配置圖</button>
         <button class="btn btn-ghost" id="btn-ref-aerial" title="檢視案場空拍圖">🛰 空拍圖</button>
         <button class="btn btn-ghost" id="btn-open-tracker-apply" title="貼上 SEPV 監控表格或直接輸入現場數值套用到 3D 太陽能板">📐 套用追日數值</button>
-        <button class="btn btn-primary" id="btn-sync-live" title="即時連線樂農主系統、小主機 Pro 與 SEPV 追日監控同步最新數據">🔄 同步最新數據</button>
+        <button class="btn btn-primary" id="btn-sync-live" title="即時連線樂農主系統、小主機 Pro、SEPV 追日監控與日照計同步最新數據">🔄 同步最新數據</button>
       </div>
     </header>
 
@@ -95,6 +99,7 @@
         <div class="env-quick-grid">
           <button class="btn btn-chip env-chip" id="btn-jump-b1" title="飛往 B1 氣象站並檢視 tb2951 明細">🌤 B1 氣象站</button>
           <button class="btn btn-chip env-chip" id="btn-jump-ctrl-lux" title="飛往對照組光度並檢視 tb2952 明細">☀ 對照組光度</button>
+          <button class="btn btn-chip env-chip pyranometer-chip" id="btn-jump-pyranometer" title="檢視 SunEdge PV 工程模式日照計 (hid=289) 即時日射量明細">🔆 SEPV 日照計（-- W/m²）</button>
         </div>
       </section>
 
@@ -153,6 +158,7 @@
             <div>擷取時間：<strong id="val-sepv-time">--</strong></div>
             <div>代表角度：<strong id="val-sepv-summary">--</strong></div>
             <div>風速／狀態：<strong id="val-sepv-wind">--</strong></div>
+            <div>現場日射量：<strong id="val-sepv-irradiance">--</strong></div>
           </div>
 
           <div class="scale-row">
@@ -353,6 +359,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261221-v11"></script>
+  <script type="module" src="./app.js?v=20261230-v12"></script>
 </body>
 </html>

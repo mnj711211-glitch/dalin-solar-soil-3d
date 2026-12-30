@@ -147,6 +147,17 @@ html, body, #app {
   border-color: rgba(2, 132, 199, 0.45);
 }
 .kpi-pill.env strong { color: #0369a1; }
+.kpi-pill.pyranometer {
+  cursor: pointer;
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.3);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.kpi-pill.pyranometer:hover {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.kpi-pill.pyranometer strong { color: #b45309; }
 
 .top-actions {
   display: flex;
@@ -651,6 +662,18 @@ input[type="range"] {
 .env-chip:hover {
   background: #e0f2fe;
   border-color: rgba(2, 132, 199, 0.6);
+}
+
+.pyranometer-chip {
+  grid-column: 1 / -1;
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.pyranometer-chip:hover {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.6);
 }
 
 .toggle-row {

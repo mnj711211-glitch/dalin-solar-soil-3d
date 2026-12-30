@@ -11,6 +11,7 @@ on:
     paths:
       - '.github/workflows/sync-sensors.yml'
       - 'scripts/sync_sensors.js'
+      - 'scripts/sync_pyranometer.js'
       - 'scripts/sync_sepv.js'
 
 permissions:
@@ -43,7 +44,7 @@ jobs:
             echo "SKIP_SYNC=true" >> "$GITHUB_ENV"
           fi
 
-      - name: 執行三套系統即時感測數據同步
+      - name: 執行多系統即時感測與日照計數據同步
         if: env.SKIP_SYNC != 'true'
         env:
           AGRIKIT_EMAIL: ${{ secrets.AGRIKIT_EMAIL }}
@@ -53,6 +54,9 @@ jobs:
           PRO_PASSWORD: ${{ secrets.PRO_PASSWORD }}
           B1_PRO_BASE_URL: 'https://agri.webduino.cc/QNJYgbxK'
           CTRL_PRO_BASE_URL: 'https://agri.webduino.cc/VNyvRyXW'
+          PM_SEPV_USERNAME: ${{ secrets.PM_SEPV_USERNAME }}
+          PM_SEPV_PASSWORD: ${{ secrets.PM_SEPV_PASSWORD }}
+          PM_SEPV_HID: '289'
         run: node scripts/sync_sensors.js
 
       - name: 執行 SEPV 大林追日角度同步
